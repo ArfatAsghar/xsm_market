@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { FaBell, FaBan, FaTag, FaCheckCircle, FaEnvelope, FaCheck } from 'react-icons/fa';
 import { useNotifications } from '@/context/NotificationContext';
 import { useAuth } from '@/context/useAuth';
+import TelegramConnectCard from '@/components/TelegramConnectCard';
 
 const Notifications: React.FC = () => {
   const { inAppNotifications, markRead, markAllRead, unreadBellCount } = useNotifications();
@@ -59,6 +60,9 @@ const Notifications: React.FC = () => {
               <FaCheck className="text-[10px]" /> Mark all read
             </button>
           )}
+        </div>
+        <div className="mb-6">
+          <TelegramConnectCard />
         </div>
         <div
           className="rounded-2xl overflow-hidden"

@@ -143,6 +143,16 @@ class KycController {
                 WHERE referred_user_id = ? AND status = 'registered'
             ")->execute([$user['id']]);
 
+            if (class_exists('NotificationHelper')) {
+                $kycUsername = $user['username'] ?? 'user';
+                NotificationHelper::notifyAdmin(
+                    "New KYC Verification Submitted",
+                    "User @{$kycUsername} submitted KYC identity documents for review.",
+                    '/admin-dashboard',
+                    '🪪 Review KYC'
+                );
+            }
+
             Response::json([
                 'success' => true,
                 'message' => 'KYC verification submitted successfully! Our verification staff will review your documents.',
@@ -431,6 +441,16 @@ class KycController {
                     VALUES (?, 'system', 'KYC Verification Approved! ✅', 'Your identity verification has been approved. Your account now holds full verified status and perks!', CONCAT('/u/', (SELECT username FROM users WHERE id = ?)), 0, NOW())
                 ")->execute([$userId, $userId]);
 
+                if (class_exists('NotificationHelper')) {
+                    NotificationHelper::sendTelegramOnly(
+                        (int)$userId,
+                        'kyc',
+                        'KYC Verification Approved! ✅',
+                        'Your identity verification has been approved. Your account now holds full verified status and perks!',
+                        '/profile'
+                    );
+                }
+
                 Response::json([
                     'success' => true,
                     'message' => 'KYC approved successfully! Verified CNIC saved and referral rewards unlocked.'
@@ -454,6 +474,16 @@ class KycController {
                     INSERT INTO notifications (userId, type, title, message, link, isRead, createdAt)
                     VALUES (?, 'system', 'KYC Verification Notice ⚠️', 'Your KYC submission was not approved: {$rejectionReason}. Please re-submit valid documentation.', '/verify', 0, NOW())
                 ")->execute([$userId]);
+
+                if (class_exists('NotificationHelper')) {
+                    NotificationHelper::sendTelegramOnly(
+                        (int)$userId,
+                        'kyc',
+                        'KYC Verification Notice ⚠️',
+                        "Your KYC submission was not approved: {$rejectionReason}. Please re-submit valid documentation.",
+                        '/profile'
+                    );
+                }
 
                 Response::json([
                     'success' => true,

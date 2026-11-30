@@ -493,6 +493,28 @@ class Database {
         } catch (Throwable $e) {
             error_log('social_media_cache table warning: ' . $e->getMessage());
         }
+
+        // ── Telegram notification columns on users & app_settings ─────────────
+        try {
+            if (self::tableExists($pdo, 'users')) {
+                self::addColumnIfMissing($pdo, 'users', 'telegram_chat_id', 'VARCHAR(64) NULL DEFAULT NULL');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_username', 'VARCHAR(100) NULL DEFAULT NULL');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_linked_at', 'DATETIME NULL DEFAULT NULL');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_link_token', 'VARCHAR(64) NULL DEFAULT NULL');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_notifications_enabled', 'TINYINT(1) NOT NULL DEFAULT 1');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_pref_messages', 'TINYINT(1) NOT NULL DEFAULT 1');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_pref_deals', 'TINYINT(1) NOT NULL DEFAULT 1');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_pref_listings', 'TINYINT(1) NOT NULL DEFAULT 1');
+                self::addColumnIfMissing($pdo, 'users', 'telegram_pref_kyc', 'TINYINT(1) NOT NULL DEFAULT 1');
+            }
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `app_settings` (
+                `setting_key` VARCHAR(100) PRIMARY KEY,
+                `setting_value` TEXT NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } catch (Throwable $e) {
+            error_log('Telegram schema warning: ' . $e->getMessage());
+        }
     }
 
     public static function testConnection() {

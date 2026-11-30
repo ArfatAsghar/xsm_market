@@ -16,6 +16,7 @@ import EmailPoolManager from '@/components/admin/EmailPoolManager';
 import AdminReferralManagement from '@/components/admin/AdminReferralManagement';
 import AdminKycManagement from '@/components/admin/AdminKycManagement';
 import AdminExtractorControls from '@/components/admin/AdminExtractorControls';
+import TelegramConnectCard from '@/components/TelegramConnectCard';
 import { useAuth } from '@/context/useAuth';
 
 const AdminDashboard: React.FC = () => {
@@ -328,6 +329,9 @@ const AdminDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {/* Telegram Notifications & Admin Alerts Control */}
+            <TelegramConnectCard isAdminMode={isCurrentUserAdmin} />
 
             {/* Management Modules Grid */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-3">

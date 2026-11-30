@@ -661,6 +661,16 @@ class ChatController {
                             '/chat?chatId=' . $chatId
                         ]);
 
+                        if (class_exists('NotificationHelper')) {
+                            NotificationHelper::sendTelegramOnly(
+                                (int)$sellerId,
+                                'message',
+                                '💬 New inquiry from ' . $senderName,
+                                $preview,
+                                '/chat?chatId=' . $chatId
+                            );
+                        }
+
                         if (!empty($sellerUser['email'])) {
                             try {
                                 $emailService = new EmailService();
@@ -1082,6 +1092,16 @@ class ChatController {
                         '/chat?chatId=' . $chatId
                     ]);
 
+                    if (class_exists('NotificationHelper')) {
+                        NotificationHelper::sendTelegramOnly(
+                            (int)$recipient['id'],
+                            'message',
+                            '💬 New message from ' . $senderName,
+                            $preview,
+                            '/chat?chatId=' . $chatId
+                        );
+                    }
+
                     // Send instant email notification to recipient if they are not active in this chat room
                     // Throttled: max 1 notification email every 10 minutes to avoid flooding
                     if (!empty($recipient['email'])) {
@@ -1447,6 +1467,16 @@ class ChatController {
                         $preview,
                         '/chat?chatId=' . $chatId
                     ]);
+
+                    if (class_exists('NotificationHelper')) {
+                        NotificationHelper::sendTelegramOnly(
+                            (int)$recipient['id'],
+                            'message',
+                            '🛡️ Support message from ' . $senderName,
+                            $preview,
+                            '/chat?chatId=' . $chatId
+                        );
+                    }
 
                     if (!empty($recipient['email'])) {
                         try {

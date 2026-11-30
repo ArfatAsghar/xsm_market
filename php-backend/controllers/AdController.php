@@ -162,6 +162,23 @@ class AdController {
             $adId = Ad::create($adData);
             
             error_log('New ad created: ' . $adId . ' by user ' . $user['id']);
+
+            if (class_exists('NotificationHelper')) {
+                $sellerUsername = $user['username'] ?? 'user';
+                NotificationHelper::send(
+                    (int)$user['id'],
+                    'listing',
+                    'Listing Submitted for Review ⏳',
+                    "Your listing '$title' has been submitted and will go live once approved by admin.",
+                    "/u/{$sellerUsername}"
+                );
+                NotificationHelper::notifyAdmin(
+                    "New Listing Pending Review",
+                    "Title: {$title}\nPlatform: " . ucfirst($detectedPlatform) . "\nPrice: \${$price}\nSeller: @{$sellerUsername}",
+                    '/admin-dashboard',
+                    '📝 Review Listing'
+                );
+            }
             
             // Return response
             Response::success([
@@ -280,6 +297,24 @@ class AdController {
             Ad::update($adId, $updateData);
             
             $updatedAd = Ad::findByIdWithSeller($adId);
+
+            if (class_exists('NotificationHelper') && $updateData['status'] === 'pending') {
+                $sellerUsername = $user['username'] ?? ($updatedAd['seller']['username'] ?? 'user');
+                $adTitle = $updatedAd['title'] ?? $ad['title'] ?? "Listing #$adId";
+                NotificationHelper::send(
+                    (int)$ad['userId'],
+                    'listing',
+                    'Listing Updated for Review ⏳',
+                    "Your edited listing '$adTitle' has been submitted for admin review and will reappear once approved.",
+                    "/u/{$sellerUsername}"
+                );
+                NotificationHelper::notifyAdmin(
+                    "Edited Listing Pending Review",
+                    "Title: {$adTitle}\nListing ID: #{$adId}\nSeller: @{$sellerUsername}",
+                    '/admin-dashboard',
+                    '📝 Review Listing'
+                );
+            }
             
             Response::json([
                 'message' => ($updateData['status'] === 'pending')

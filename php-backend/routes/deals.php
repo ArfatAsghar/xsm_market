@@ -75,9 +75,28 @@ function triggerDealNotificationAndEmail($deal_id, $stage) {
             ");
             if ($buyerId > 0) {
                 $insStmt->execute([$buyerId, $notifTitle, $notifMsgBuyer, $buyerLink]);
+                if (class_exists('NotificationHelper')) {
+                    NotificationHelper::sendTelegramOnly($buyerId, 'deal', $notifTitle, $notifMsgBuyer, $buyerLink);
+                }
             }
             if ($sellerId > 0 && $sellerId !== $buyerId) {
                 $insStmt->execute([$sellerId, $notifTitle, $notifMsgSeller, $sellerLink]);
+                if (class_exists('NotificationHelper')) {
+                    NotificationHelper::sendTelegramOnly($sellerId, 'deal', $notifTitle, $notifMsgSeller, $sellerLink);
+                }
+            }
+
+            // Admin Telegram Alert for key deal lifecycle stages
+            if (class_exists('NotificationHelper') && in_array($stage, ['pending', 'buyer_paid_seller', 'agent_access_pending', 'completed', 'payment_confirmed', 'deal_completed', 'disputed', 'cancelled'])) {
+                $buyerUser  = $deal['buyer_username']  ?? 'Buyer';
+                $sellerUser = $deal['seller_username'] ?? 'Seller';
+                $amountStr  = isset($deal['price']) ? '$' . number_format((float)$deal['price'], 2) : '';
+                NotificationHelper::notifyAdmin(
+                    "Deal Update ($txnId)",
+                    "Stage: " . ucwords(str_replace('_', ' ', $stage)) . "\nListing: $title $amountStr\nBuyer: @$buyerUser | Seller: @$sellerUser",
+                    '/admin-dashboard',
+                    '🤝 Inspect Deals'
+                );
             }
         } catch (Throwable $ne) {
             error_log("Deal notification insert error for deal $deal_id: " . $ne->getMessage());

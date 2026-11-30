@@ -67,6 +67,9 @@ require_once __DIR__ . '/controllers/ReferralController.php';
 require_once __DIR__ . '/controllers/AdminReferralController.php';
 require_once __DIR__ . '/controllers/EmailPoolController.php';
 require_once __DIR__ . '/controllers/KycController.php';
+require_once __DIR__ . '/services/TelegramService.php';
+require_once __DIR__ . '/helpers/NotificationHelper.php';
+require_once __DIR__ . '/routes/telegram.php';
 
 // Error reporting — keep display_errors OFF in production to prevent HTML leaking into JSON
 error_reporting(E_ALL);
@@ -194,6 +197,14 @@ try {
     elseif (strpos($path, '/webhooks/nowpayments') === 0) {
         require_once __DIR__ . '/webhooks/nowpayments.php';
         exit(); // Exit after handling webhook to prevent further processing
+    }
+    // Telegram routes
+    elseif (strpos($path, '/telegram') === 0) {
+        handleTelegramRoutes($path, $method);
+    }
+    // Admin Telegram routes
+    elseif (strpos($path, '/admin/telegram') === 0) {
+        handleAdminTelegramRoutes($path, $method);
     }
     // Admin routes
     elseif (strpos($path, '/admin') === 0) {

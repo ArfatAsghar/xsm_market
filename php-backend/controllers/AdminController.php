@@ -372,6 +372,17 @@ class AdminController {
             );
             $stmt->execute([$reason, $admin['id'], $adId]);
 
+            if (class_exists('NotificationHelper') && !empty($ad['userId'])) {
+                $reasonTxt = $reason ?: 'Violation of marketplace guidelines';
+                NotificationHelper::send(
+                    (int)$ad['userId'],
+                    'listing',
+                    'Listing Suspended 🚫',
+                    "Your listing '{$ad['title']}' has been banned. Reason: {$reasonTxt}",
+                    '/profile'
+                );
+            }
+
             Response::json([
                 'success' => true,
                 'message' => 'Listing banned successfully',
@@ -798,6 +809,29 @@ class AdminController {
             $stmt = $pdo->prepare("UPDATE ads SET $setClause WHERE id = :id");
             $updateData['id'] = $adId;
             $stmt->execute($updateData);
+
+            // Notify seller via In-App Bell & Telegram
+            if (class_exists('NotificationHelper') && !empty($ad['userId'])) {
+                $adTitle = $updateData['title'] ?? $ad['title'] ?? "Listing #$adId";
+                if ($status === 'active') {
+                    NotificationHelper::send(
+                        (int)$ad['userId'],
+                        'listing',
+                        'Listing Approved! ✅',
+                        "Your listing '$adTitle' has been approved and is now live on the marketplace!",
+                        "/ad/{$adId}"
+                    );
+                } elseif ($status === 'rejected') {
+                    $reasonTxt = !empty($rejectionReason) ? $rejectionReason : 'Did not meet listing criteria';
+                    NotificationHelper::send(
+                        (int)$ad['userId'],
+                        'listing',
+                        'Listing Rejected ❌',
+                        "Your listing '$adTitle' was rejected. Reason: {$reasonTxt}",
+                        "/profile"
+                    );
+                }
+            }
             
             Response::success(['message' => 'Ad status updated successfully']);
             

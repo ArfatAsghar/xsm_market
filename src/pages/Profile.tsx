@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { User as UserIcon, Edit, LogOut, Save, X, Camera, Pin, Crown, Settings, Eye, EyeOff, Clock, Shield } from 'lucide-react';
 import VerificationSection from '@/components/VerificationSection';
 import UserAdList from '@/components/UserAdList';
+import TelegramConnectCard from '@/components/TelegramConnectCard';
 import DualEmailVerificationModal from '@/components/DualEmailVerificationModal';
 import PasswordVerificationModal from '@/components/PasswordVerificationModal';
 import EmailChangeCooldownTimer from '@/components/EmailChangeCooldownTimer';
@@ -791,6 +792,9 @@ const Profile: React.FC<ProfileProps> = () => {
 
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-8">
+            {/* Telegram Instant Alerts */}
+            <TelegramConnectCard />
+
             {/* Profile Settings */}
             <div id="profile-settings-section" className="xsm-card">
               <div className="flex items-center justify-between mb-6">

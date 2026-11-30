@@ -72,9 +72,12 @@ const AdList: React.FC<AdListProps> = ({
   const navigate = useNavigate();
 
   const navigateToDetail = (ad: Ad, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     const slug = generateAdSlug(ad.id, ad.title);
-    navigate(`/ad/${slug}`);
+    window.open(`/ad/${slug}`, '_blank', 'noopener,noreferrer');
   };
 
   // Effective timestamp for marketplace ordering: bumped timestamp (lastPulledAt) takes priority if newer than createdAt
@@ -514,14 +517,14 @@ const AdList: React.FC<AdListProps> = ({
                 )}
               </div>
 
-              {/* Seller info — Profile Picture + Username → Seller Profile */}
+              {/* Seller info — Profile Picture + Username → Seller Profile (opens in new tab) */}
               <div
                 className="flex items-center gap-1.5 pt-1.5 border-t border-xsm-medium-gray/30 cursor-pointer hover:opacity-90 transition-opacity"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(`/u/${ad.seller.username}`);
+                  window.open(`/u/${ad.seller.username}`, '_blank', 'noopener,noreferrer');
                 }}
-                title={`View ${ad.seller.username}'s profile`}
+                title={`View ${ad.seller.username}'s profile in new tab`}
               >
                 {/* Seller Profile Picture → Seller Profile */}
                 <div className="w-6 h-6 rounded-full overflow-hidden border border-xsm-medium-gray/40 flex-shrink-0 hover:ring-2 hover:ring-xsm-yellow/60 transition-all duration-200">

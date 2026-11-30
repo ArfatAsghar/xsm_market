@@ -196,16 +196,16 @@ const Home: React.FC<HomeProps> = () => {
       return;
     }
     
-    // Navigate to the individual ad page with encoded ID
+    // Open individual ad page with encoded ID in a new tab
     const adId = parseInt(item.id?.toString() || item.id);
     const adTitle = item.title || item.name || 'channel';
     
-    console.log('Navigating to ad:', { adId, adTitle, item });
+    console.log('Opening ad in new tab:', { adId, adTitle, item });
     
     const slug = generateAdSlug(adId, adTitle);
     console.log('Generated slug:', slug);
     
-    navigate(`/ad/${slug}`);
+    window.open(`/ad/${slug}`, '_blank', 'noopener,noreferrer');
   };
 
   // Apply filters when any filter criteria changes

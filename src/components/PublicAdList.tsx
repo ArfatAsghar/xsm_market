@@ -222,7 +222,7 @@ const PublicAdList: React.FC<PublicAdListProps> = ({ userId, username }) => {
                   ? 'bg-gradient-to-b from-amber-950/40 via-xsm-black/90 to-xsm-black border border-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.2)] hover:border-amber-400'
                   : 'bg-xsm-black/80 border border-xsm-medium-gray/30 hover:border-xsm-yellow/40'
               }`}
-              onClick={() => navigate(`/ad/${generateAdSlug(ad.id, ad.title)}`)}
+              onClick={() => window.open(`/ad/${generateAdSlug(ad.id, ad.title)}`, '_blank', 'noopener,noreferrer')}
             >
               {/* VIP & Pinned Badges (top right) */}
               {(isVipListing || ad.pinned) && (

@@ -111,7 +111,7 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
 
   const handleViewAd = (ad: UserAd) => {
     const encodedId = encodeId(ad.id);
-    navigate(`/ad/${encodedId}`);
+    window.open(`/ad/${encodedId}`, '_blank', 'noopener,noreferrer');
   };
 
   useEffect(() => {

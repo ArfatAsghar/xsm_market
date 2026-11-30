@@ -441,7 +441,7 @@ const Navbar: React.FC = () => {
                       <>
                         <DropdownMenuSeparator className="my-1" style={{ background: 'var(--xsm-border)' }} />
                         <DropdownMenuItem
-                          onClick={() => navigateTo('/admin-dashboard')}
+                          onClick={() => window.open('/admin-dashboard', '_blank', 'noopener,noreferrer')}
                           className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 focus:bg-blue-500/10 focus:text-blue-300 transition-colors"
                         >
                           <FaTachometerAlt className="text-sm flex-shrink-0" />

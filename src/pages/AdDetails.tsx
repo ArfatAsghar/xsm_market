@@ -875,7 +875,7 @@ const AdDetails: React.FC = () => {
                   {/* Seller Details */}
                   <div className="text-center">
                     <button
-                      onClick={() => navigate(`/u/${encodeURIComponent(channel.seller.username)}`)}
+                      onClick={() => window.open(`/u/${encodeURIComponent(channel.seller.username)}`, '_blank', 'noopener,noreferrer')}
                       className="text-white font-semibold text-lg hover:text-xsm-yellow transition-colors underline decoration-dotted cursor-pointer mb-1 flex items-center gap-1.5 justify-center"
                     >
                       {channel.seller.name}

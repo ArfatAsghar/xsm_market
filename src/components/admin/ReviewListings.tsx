@@ -699,7 +699,16 @@ const ReviewListings: React.FC<ReviewListingsProps> = ({ onNavigateToChat }) => 
                             <span className="truncate">{listing.title}</span>
                             {isVipListing && <Crown className="w-3 h-3 text-yellow-400 fill-yellow-400 flex-shrink-0" />}
                           </h3>
-                          <p className="text-xs text-xsm-light-gray truncate">by {listing.seller}</p>
+                          <p 
+                            className="text-xs text-xsm-light-gray truncate hover:text-xsm-yellow hover:underline cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              window.open(`/u/${listing.seller}`, '_blank', 'noopener,noreferrer');
+                            }}
+                            title={`View ${listing.seller}'s profile in new tab`}
+                          >
+                            by {listing.seller}
+                          </p>
                           {listing.isBanned && listing.banReason && (
                             <p className="text-[11px] text-red-400 mt-0.5 italic truncate" title={listing.banReason}>
                               Reason: {listing.banReason}
@@ -735,6 +744,13 @@ const ReviewListings: React.FC<ReviewListingsProps> = ({ onNavigateToChat }) => 
                           >
                             <Eye className="w-4 h-4 mr-2" />
                             View Details
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-xsm-yellow hover:text-yellow-300 cursor-pointer"
+                            onClick={() => window.open(`/ad/${listing.id}`, '_blank', 'noopener,noreferrer')}
+                          >
+                            <ExternalLink className="w-4 h-4 mr-2" />
+                            Open Listing (New Tab)
                           </DropdownMenuItem>
                           {isPending && isCurrentUserAdmin && (
                             <DropdownMenuItem
@@ -828,9 +844,21 @@ const ReviewListings: React.FC<ReviewListingsProps> = ({ onNavigateToChat }) => 
                   </span>
                 )}
               </div>
-              <button onClick={() => setShowDetailsModal(false)} className="text-gray-400 hover:text-white transition-colors">
-                <X className="w-6 h-6" />
-              </button>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`/ad/${selectedListing.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-xsm-yellow/15 hover:bg-xsm-yellow/25 text-xsm-yellow border border-xsm-yellow/40 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                  title="Open live listing page in a new tab"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open on Marketplace</span>
+                </a>
+                <button onClick={() => setShowDetailsModal(false)} className="text-gray-400 hover:text-white transition-colors p-1 ml-2">
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
             </div>
 
             <div className="p-6">

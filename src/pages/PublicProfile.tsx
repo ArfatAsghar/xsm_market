@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Camera, Upload, Lock } from 'lucide-react';
+import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Camera, Upload, Lock, Send } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
 import { getPublicProfile, updateProfile, API_URL, SellerMetrics, ReviewItem } from '@/services/auth';
 import UserAdList from '@/components/UserAdList';
 import PublicAdList from '@/components/PublicAdList';
 import VerificationSection from '@/components/VerificationSection';
+import TelegramConnectCard from '@/components/TelegramConnectCard';
+import { getTelegramStatus } from '@/services/telegram';
 
 const DEFAULT_DESCRIPTION = "Welcome to my marketplace profile! I specialize in buying and selling verified social media accounts, YouTube channels, and digital assets with safe and secure escrow transactions.";
 
@@ -217,7 +219,16 @@ const PublicProfile: React.FC = () => {
 
   // KYC Verification Modal State
   const [showKycModal, setShowKycModal] = useState(false);
+  const [showTelegramModal, setShowTelegramModal] = useState(false);
+  const [telegramConnected, setTelegramConnected] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    getTelegramStatus()
+      .then((res) => setTelegramConnected(Boolean(res.connected)))
+      .catch(() => {});
+  }, [isLoggedIn, showTelegramModal]);
 
   // Edit Profile / Description Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -651,6 +662,19 @@ const PublicProfile: React.FC = () => {
                     <Shield className="w-3.5 h-3.5 text-xsm-yellow" />
                     <span>{profileUser.isKycVerified ? 'KYC Verified ✓' : 'KYC Verification'}</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowTelegramModal(true)}
+                    className={`w-full px-4 py-2 rounded-lg transition-colors font-bold flex items-center justify-center gap-2 text-xs shadow-md cursor-pointer border ${
+                      telegramConnected
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500 dark:text-emerald-400 hover:bg-emerald-500/25'
+                        : 'bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-400 hover:bg-sky-500/25'
+                    }`}
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{telegramConnected ? 'Telegram Alerts ✓' : 'Connect Telegram'}</span>
+                  </button>
                 </div>
               ) : (
                 <div>
@@ -983,6 +1007,30 @@ const PublicProfile: React.FC = () => {
                 }
               }}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Telegram Alerts Modal */}
+      {showTelegramModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowTelegramModal(false); }}
+        >
+          <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-[#141414] border border-slate-200 dark:border-sky-500/30 shadow-2xl p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-sky-500" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Telegram Instant Alerts</h2>
+              </div>
+              <button
+                onClick={() => setShowTelegramModal(false)}
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <TelegramConnectCard />
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { getUserAds, getUserAdsAlternative, deleteAd, togglePinAd, pullUpAd } from '../services/ads';
 import { useAuth } from '../context/useAuth';
 import { useNotifications } from '../context/NotificationContext';
@@ -111,7 +111,7 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
 
   const handleViewAd = (ad: UserAd) => {
     const encodedId = encodeId(ad.id);
-    window.open(`/ad/${encodedId}`, '_blank', 'noopener,noreferrer');
+    navigate(`/ad/${encodedId}`);
   };
 
   useEffect(() => {
@@ -603,11 +603,12 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
                   {/* Thumbnail & Title + Price/Subs Row */}
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="relative flex-shrink-0">
-                      <div
+                      <Link
+                        to={`/ad/${encodeId(ad.id)}`}
                         className={`w-9 h-9 rounded-none overflow-hidden border ${
                           isVipListing ? 'border-amber-400' : 'border-xsm-medium-gray/50'
-                        } bg-xsm-dark-gray shadow-inner`}
-                        onClick={(e) => { e.stopPropagation(); handleViewAd(ad); }}
+                        } bg-xsm-dark-gray shadow-inner block`}
+                        onClick={(e) => e.stopPropagation()}
                       >
                         <img
                           src={(() => {
@@ -619,20 +620,21 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
                           className="w-full h-full object-cover"
                           onError={(e) => { (e.target as HTMLImageElement).src = '/default-avatar.png'; }}
                         />
-                      </div>
+                      </Link>
                       <div className="absolute -bottom-1 -right-1 scale-75">
                         {getPlatformIconSmall(ad.platform)}
                       </div>
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h4
-                        className="text-white font-bold text-xs truncate hover:text-xsm-yellow transition-colors leading-tight"
-                        onClick={(e) => { e.stopPropagation(); handleViewAd(ad); }}
+                      <Link
+                        to={`/ad/${encodeId(ad.id)}`}
+                        className="text-white font-bold text-xs truncate hover:text-xsm-yellow transition-colors leading-tight block"
+                        onClick={(e) => e.stopPropagation()}
                         title={ad.title}
                       >
                         {ad.title}
-                      </h4>
+                      </Link>
                       <div className="flex items-center gap-1.5 text-[11px] mt-0.5 flex-wrap">
                         <span className="text-xsm-yellow font-black text-xs">
                           {formatPrice(ad.price)}

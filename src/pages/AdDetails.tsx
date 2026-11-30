@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Star, Users, Shield, MessageCircle, CreditCard, ArrowLeft, Edit, Trash2, Zap, TrendingUp, Pin, Clock, Crown, X, FileText, MoreHorizontal, User, XCircle } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
@@ -874,9 +874,9 @@ const AdDetails: React.FC = () => {
 
                   {/* Seller Details */}
                   <div className="text-center">
-                    <button
-                      onClick={() => window.open(`/u/${encodeURIComponent(channel.seller.username)}`, '_blank', 'noopener,noreferrer')}
-                      className="text-white font-semibold text-lg hover:text-xsm-yellow transition-colors underline decoration-dotted cursor-pointer mb-1 flex items-center gap-1.5 justify-center"
+                    <Link
+                      to={`/u/${encodeURIComponent(channel.seller.username)}`}
+                      className="text-white font-semibold text-lg hover:text-xsm-yellow transition-colors underline decoration-dotted cursor-pointer mb-1 inline-flex items-center gap-1.5 justify-center"
                     >
                       {channel.seller.name}
                       {channel.seller.isKycVerified && (
@@ -888,7 +888,7 @@ const AdDetails: React.FC = () => {
                         </span>
                       )}
                       {channel.seller.isVip && <Crown className="w-4 h-4 text-yellow-400 flex-shrink-0" />}
-                    </button>
+                    </Link>
                     {channel.seller.isVip && (
                       <div className="flex justify-center mb-2">
                         <span className="flex items-center gap-0.5 bg-gradient-to-r from-yellow-500 to-amber-500 text-black text-[10px] px-2 py-0.5 rounded-full font-black shadow shadow-yellow-900/40">

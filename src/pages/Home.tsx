@@ -205,7 +205,7 @@ const Home: React.FC<HomeProps> = () => {
     const slug = generateAdSlug(adId, adTitle);
     console.log('Generated slug:', slug);
     
-    window.open(`/ad/${slug}`, '_blank', 'noopener,noreferrer');
+    navigate(`/ad/${slug}`);
   };
 
   // Apply filters when any filter criteria changes

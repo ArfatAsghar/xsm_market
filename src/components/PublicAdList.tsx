@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Eye, ShoppingCart, Crown, DollarSign, Pin } from 'lucide-react';
 import { encodeId, generateAdSlug } from '@/utils/idEncoder';
 import { getImageUrl } from '@/config/api';
@@ -222,7 +222,7 @@ const PublicAdList: React.FC<PublicAdListProps> = ({ userId, username }) => {
                   ? 'bg-gradient-to-b from-amber-950/40 via-xsm-black/90 to-xsm-black border border-amber-500/80 shadow-[0_0_12px_rgba(245,158,11,0.2)] hover:border-amber-400'
                   : 'bg-xsm-black/80 border border-xsm-medium-gray/30 hover:border-xsm-yellow/40'
               }`}
-              onClick={() => window.open(`/ad/${generateAdSlug(ad.id, ad.title)}`, '_blank', 'noopener,noreferrer')}
+              onClick={() => navigate(`/ad/${generateAdSlug(ad.id, ad.title)}`)}
             >
               {/* VIP & Pinned Badges (top right) */}
               {(isVipListing || ad.pinned) && (
@@ -239,29 +239,33 @@ const PublicAdList: React.FC<PublicAdListProps> = ({ userId, username }) => {
               {/* Thumbnail & Title + Price/Subs Row */}
               <div className="flex items-center gap-2 mb-1.5">
                 <div className="relative flex-shrink-0">
-                  <div
+                  <Link
+                    to={`/ad/${generateAdSlug(ad.id, ad.title)}`}
                     className={`w-9 h-9 rounded-none overflow-hidden border ${
                       isVipListing ? 'border-amber-400' : 'border-xsm-medium-gray/40'
-                    }`}
+                    } block`}
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <img
                       src={getImageUrl(ad.thumbnail && String(ad.thumbnail).trim() !== '0' ? ad.thumbnail : null) || '/default-avatar.png'}
                       alt="Thumbnail"
                       className="w-full h-full object-cover"
                     />
-                  </div>
+                  </Link>
                   <div className="absolute -bottom-1 -right-1 scale-90">
                     {getPlatformIconSmall(ad.platform)}
                   </div>
                 </div>
 
                 <div className="min-w-0 flex-1 pr-6">
-                  <h4
-                    className="text-white font-bold text-xs truncate hover:text-xsm-yellow transition-colors"
+                  <Link
+                    to={`/ad/${generateAdSlug(ad.id, ad.title)}`}
+                    className="text-white font-bold text-xs truncate hover:text-xsm-yellow transition-colors block"
                     title={ad.title}
+                    onClick={(e) => e.stopPropagation()}
                   >
                     {ad.title}
-                  </h4>
+                  </Link>
                   <div className="flex items-center gap-1.5 text-[10px] mt-0.5">
                     <span className="text-xsm-yellow font-extrabold text-xs">
                       {formatPrice(ad.price)}

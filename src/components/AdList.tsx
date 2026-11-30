@@ -1,6 +1,6 @@
 import { getImageUrl } from '../config/api';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { getAllAds } from '../services/ads';
 import { Star, Users, DollarSign, Shield, X, CreditCard, MessageCircle, Crown } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
@@ -73,11 +73,10 @@ const AdList: React.FC<AdListProps> = ({
 
   const navigateToDetail = (ad: Ad, e?: React.MouseEvent) => {
     if (e) {
-      e.preventDefault();
       e.stopPropagation();
     }
     const slug = generateAdSlug(ad.id, ad.title);
-    window.open(`/ad/${slug}`, '_blank', 'noopener,noreferrer');
+    navigate(`/ad/${slug}`);
   };
 
   // Effective timestamp for marketplace ordering: bumped timestamp (lastPulledAt) takes priority if newer than createdAt
@@ -410,12 +409,13 @@ const AdList: React.FC<AdListProps> = ({
                   ? 'border-2 border-amber-500/80 shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_28px_rgba(245,158,11,0.45)] bg-gradient-to-b from-amber-950/20 via-xsm-dark-gray to-xsm-dark-gray'
                   : ''
               }`}
-              onClick={() => onShowMore(ad)}
+              onClick={() => navigateToDetail(ad)}
             >
-              {/* Thumbnail */}
-              <div 
-                className="relative aspect-[16/10] bg-gradient-to-br from-xsm-medium-gray to-xsm-dark-gray rounded-none mb-2 overflow-hidden group/image cursor-pointer"
-                onClick={(e) => navigateToDetail(ad, e)}
+              {/* Thumbnail — actual link so right-click gives 'Open in new tab' */}
+              <Link 
+                to={`/ad/${generateAdSlug(ad.id, ad.title)}`}
+                className="relative aspect-[16/10] bg-gradient-to-br from-xsm-medium-gray to-xsm-dark-gray rounded-none mb-2 overflow-hidden group/image cursor-pointer block"
+                onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-full h-full overflow-hidden">
                   <img 
@@ -457,19 +457,20 @@ const AdList: React.FC<AdListProps> = ({
                   </div>
                 </div>
 
-              </div>
+              </Link>
 
             {/* Content */}
             <div className="space-y-1 flex flex-col flex-1">
               <div className="flex items-start justify-between gap-1.5">
-                {/* Clickable title */}
-                <h3
+                {/* Clickable title as real Link */}
+                <Link
+                  to={`/ad/${generateAdSlug(ad.id, ad.title)}`}
                   className="text-foreground font-semibold text-xs sm:text-sm line-clamp-1 group-hover:text-xsm-yellow transition-colors flex-1 cursor-pointer hover:underline"
-                  onClick={(e) => navigateToDetail(ad, e)}
                   title={ad.title}
+                  onClick={(e) => e.stopPropagation()}
                 >
                   {ad.title}
-                </h3>
+                </Link>
                 <div className="text-green-400 font-bold whitespace-nowrap text-xs sm:text-sm">
                   {formatPrice(ad.price)}
                 </div>
@@ -517,14 +518,12 @@ const AdList: React.FC<AdListProps> = ({
                 )}
               </div>
 
-              {/* Seller info — Profile Picture + Username → Seller Profile (opens in new tab) */}
-              <div
+              {/* Seller info — Profile Picture + Username → Seller Profile as real Link */}
+              <Link
+                to={`/u/${ad.seller.username}`}
                 className="flex items-center gap-1.5 pt-1.5 border-t border-xsm-medium-gray/30 cursor-pointer hover:opacity-90 transition-opacity"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.open(`/u/${ad.seller.username}`, '_blank', 'noopener,noreferrer');
-                }}
-                title={`View ${ad.seller.username}'s profile in new tab`}
+                onClick={(e) => e.stopPropagation()}
+                title={`View ${ad.seller.username}'s profile`}
               >
                 {/* Seller Profile Picture → Seller Profile */}
                 <div className="w-6 h-6 rounded-full overflow-hidden border border-xsm-medium-gray/40 flex-shrink-0 hover:ring-2 hover:ring-xsm-yellow/60 transition-all duration-200">
@@ -555,7 +554,7 @@ const AdList: React.FC<AdListProps> = ({
                   )}
                   {Boolean(ad.seller?.isVip || (ad as any).seller_isVip || (ad as any).sellerIsVip || (ad as any).isVip) && <Crown className="w-2.5 h-2.5 text-yellow-400 flex-shrink-0" />}
                 </span>
-              </div>
+              </Link>
 
               {/* Action Buttons */}
               <div className="mt-auto w-full pt-1.5">

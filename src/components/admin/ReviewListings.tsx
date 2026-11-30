@@ -657,8 +657,14 @@ const ReviewListings: React.FC<ReviewListingsProps> = ({ onNavigateToChat }) => 
                   }`}
                 >
                   <div>
-                    {/* Listing Image */}
-                    <div className="aspect-video relative bg-xsm-medium-gray overflow-hidden">
+                    {/* Listing Image — real link for Open in new tab context menu */}
+                    <a 
+                      href={`/ad/${listing.id}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="aspect-video relative bg-xsm-medium-gray overflow-hidden block"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <img
                         src={getCardImage(listing)}
                         alt={listing.title}
@@ -689,25 +695,36 @@ const ReviewListings: React.FC<ReviewListingsProps> = ({ onNavigateToChat }) => 
                           {listing.reportCount} reports
                         </div>
                       )}
-                    </div>
+                    </a>
 
                     {/* Listing Details */}
                     <div className="p-3">
                       <div className="flex justify-between items-start mb-2 gap-2">
                         <div className="min-w-0 flex-1">
                           <h3 className="font-semibold text-white text-sm leading-tight flex items-center gap-1 truncate" title={listing.title}>
-                            <span className="truncate">{listing.title}</span>
+                            <a 
+                              href={`/ad/${listing.id}`} 
+                              target="_blank" 
+                              rel="noopener noreferrer" 
+                              className="truncate hover:text-xsm-yellow hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {listing.title}
+                            </a>
                             {isVipListing && <Crown className="w-3 h-3 text-yellow-400 fill-yellow-400 flex-shrink-0" />}
                           </h3>
-                          <p 
-                            className="text-xs text-xsm-light-gray truncate hover:text-xsm-yellow hover:underline cursor-pointer"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              window.open(`/u/${listing.seller}`, '_blank', 'noopener,noreferrer');
-                            }}
-                            title={`View ${listing.seller}'s profile in new tab`}
-                          >
-                            by {listing.seller}
+                          <p className="text-xs text-xsm-light-gray truncate">
+                            by{' '}
+                            <a 
+                              href={`/u/${listing.seller}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-xsm-yellow hover:underline"
+                              onClick={(e) => e.stopPropagation()}
+                              title={`View ${listing.seller}'s profile`}
+                            >
+                              {listing.seller}
+                            </a>
                           </p>
                           {listing.isBanned && listing.banReason && (
                             <p className="text-[11px] text-red-400 mt-0.5 italic truncate" title={listing.banReason}>

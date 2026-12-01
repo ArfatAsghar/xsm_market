@@ -174,7 +174,7 @@ const TelegramConnectCard: React.FC<TelegramConnectCardProps> = ({ isAdminMode =
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-base font-bold text-white">Telegram Instant Alerts</h3>
+              <h3 className="text-base font-bold text-white">Admin Telegram Alerts</h3>
               {status?.connected ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
                   <CheckCircle className="w-3 h-3" />
@@ -187,7 +187,7 @@ const TelegramConnectCard: React.FC<TelegramConnectCardProps> = ({ isAdminMode =
               )}
             </div>
             <p className="text-xs text-xsm-light-gray mt-1">
-              Get real-time Telegram notifications for every new message, deal update, listing approval, and KYC status.
+              Admins only: receive real-time Telegram alerts for pending &amp; edited listings, chat agent requests, deals, KYC submissions, and support messages.
             </p>
           </div>
         </div>

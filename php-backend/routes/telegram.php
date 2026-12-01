@@ -18,8 +18,13 @@ function handleTelegramRoutes($path, $method) {
         return;
     }
 
-    // All other /telegram/* routes require authenticated user
+    // All other /telegram/* routes require authenticated admin/manager user
     $user = AuthMiddleware::protect();
+    $isAdminOrManager = !empty($user['isAdmin']) || in_array($user['role'] ?? '', ['admin', 'manager'], true);
+    if (!$isAdminOrManager) {
+        Response::error('Telegram notifications are restricted to admins only', 403);
+        return;
+    }
     $userId = (int)$user['id'];
     $pdo = Database::getConnection();
 
@@ -107,9 +112,9 @@ function handleTelegramRoutes($path, $method) {
         $sent = TelegramService::notifyUser(
             $userId,
             'system',
-            '🔔 Test Notification from XSM Market',
-            'Your Telegram alerts are working! You will receive instant updates for messages, deals, listings, and KYC here.',
-            '/profile'
+            '🔔 Test Admin Notification from XSM Market',
+            'Your Admin Telegram alerts are working! You will receive instant updates for pending listings, edited listings, chat agent requests, deals, KYC, and support requests here.',
+            '/admin-dashboard'
         );
         if ($sent) {
             Response::success(['message' => 'Test notification sent to your Telegram!']);

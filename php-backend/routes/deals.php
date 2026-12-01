@@ -86,8 +86,8 @@ function triggerDealNotificationAndEmail($deal_id, $stage) {
                 }
             }
 
-            // Admin Telegram Alert for key deal lifecycle stages
-            if (class_exists('NotificationHelper') && in_array($stage, ['pending', 'buyer_paid_seller', 'agent_access_pending', 'completed', 'payment_confirmed', 'deal_completed', 'disputed', 'cancelled'])) {
+            // Admin Telegram Alert for every deal lifecycle stage
+            if (class_exists('NotificationHelper')) {
                 $buyerUser  = $deal['buyer_username']  ?? 'Buyer';
                 $sellerUser = $deal['seller_username'] ?? 'Seller';
                 $amountStr  = isset($deal['price']) ? '$' . number_format((float)$deal['price'], 2) : '';

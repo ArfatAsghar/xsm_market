@@ -77,6 +77,19 @@ class ContactController {
             try {
                 $this->sendContactNotification($formData);
                 error_log("✅ Contact form notification sent for: $email");
+                if (class_exists('NotificationHelper')) {
+                    try {
+                        $msgPreview = mb_strlen($message) > 200 ? mb_substr($message, 0, 200) . '...' : $message;
+                        NotificationHelper::notifyAdmin(
+                            "New Contact / Support Message",
+                            "From: {$name} ({$email})\nCategory: {$category}\nSubject: {$subject}\n\n{$msgPreview}",
+                            '/admin-dashboard',
+                            '📩 Open Admin Panel'
+                        );
+                    } catch (Throwable $tgEx) {
+                        error_log('Contact Telegram notify error: ' . $tgEx->getMessage());
+                    }
+                }
             } catch (Exception $e) {
                 error_log('Failed to send contact notification: ' . $e->getMessage());
                 Response::error('Failed to send your message. Please try again later.', 500, ['success' => false]);

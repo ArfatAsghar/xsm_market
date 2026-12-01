@@ -203,6 +203,17 @@ class AuthController {
             }
 
             error_log('Registration database operations completed for: ' . $email);
+
+            if (class_exists('NotificationHelper')) {
+                try {
+                    NotificationHelper::notifyAdmin(
+                        "New User Registered",
+                        "Username: @{$username}\nEmail: {$email}\nMethod: Email Sign-Up",
+                        '/admin-dashboard',
+                        '👤 View Users'
+                    );
+                } catch (Throwable $tgEx) {}
+            }
             
             // Send response immediately to prevent timeout issues
             // Then send email asynchronously
@@ -705,6 +716,17 @@ class AuthController {
                 $user = $stmt->fetch(PDO::FETCH_ASSOC);
                 
                 error_log('New Google user created: ' . json_encode(['id' => $userId, 'username' => $uniqueUsername]));
+
+                if (class_exists('NotificationHelper')) {
+                    try {
+                        NotificationHelper::notifyAdmin(
+                            "New User Registered",
+                            "Username: @{$uniqueUsername}\nEmail: {$email}\nMethod: Google Sign-Up",
+                            '/admin-dashboard',
+                            '👤 View Users'
+                        );
+                    } catch (Throwable $tgEx) {}
+                }
             }
             
             // Auto-unban if ban has expired (Revision 13)

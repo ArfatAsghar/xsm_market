@@ -1,38 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaBell, FaBan, FaTag, FaCheckCircle, FaEnvelope, FaCheck } from 'react-icons/fa';
-import { Send, X } from 'lucide-react';
 import { useNotifications } from '@/context/NotificationContext';
 import { useAuth } from '@/context/useAuth';
-import { getTelegramStatus } from '@/services/telegram';
-import TelegramConnectCard from '@/components/TelegramConnectCard';
 
 const Notifications: React.FC = () => {
   const { inAppNotifications, markRead, markAllRead, unreadBellCount } = useNotifications();
   const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
-
-  const [showTelegramPopup, setShowTelegramPopup] = useState(false);
-  const [telegramConnected, setTelegramConnected] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!isLoggedIn) return;
-    let mounted = true;
-    getTelegramStatus()
-      .then((res) => {
-        if (!mounted) return;
-        setTelegramConnected(res.connected);
-        if (!res.connected) {
-          setShowTelegramPopup(true);
-        }
-      })
-      .catch(() => {
-        // Silent fail so notifications list is never blocked
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [isLoggedIn]);
 
   // Only show ban/unban/deal notifications
   const bellNotifs = inAppNotifications.filter(n => ['ban', 'unban', 'deal'].includes(n.type));
@@ -77,28 +52,14 @@ const Notifications: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          {unreadBellCount > 0 && (
             <button
-              onClick={() => setShowTelegramPopup(true)}
-              className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
-                telegramConnected
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
-                  : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/20'
-              }`}
+              onClick={markAllRead}
+              className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-gray-300 hover:text-amber-600 dark:hover:text-xsm-yellow transition-colors border border-slate-200 dark:border-white/15 hover:border-xsm-yellow/40 px-3 py-1.5 rounded-lg cursor-pointer"
             >
-              <Send className="w-3.5 h-3.5" />
-              <span>{telegramConnected ? 'Telegram Connected ✓' : 'Connect Telegram'}</span>
+              <FaCheck className="text-[10px]" /> Mark all read
             </button>
-
-            {unreadBellCount > 0 && (
-              <button
-                onClick={markAllRead}
-                className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-gray-300 hover:text-amber-600 dark:hover:text-xsm-yellow transition-colors border border-slate-200 dark:border-white/15 hover:border-xsm-yellow/40 px-3 py-1.5 rounded-lg cursor-pointer"
-              >
-                <FaCheck className="text-[10px]" /> Mark all read
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         <div className="rounded-2xl overflow-hidden bg-white dark:bg-[#111111] border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
@@ -163,43 +124,6 @@ const Notifications: React.FC = () => {
           )}
         </div>
       </div>
-
-      {/* Telegram Connect Popup (auto-opens only when Telegram is NOT connected) */}
-      {showTelegramPopup && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowTelegramPopup(false); }}
-        >
-          <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-[#141414] border border-slate-200 dark:border-sky-500/30 shadow-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Send className="w-4 h-4 text-sky-500" />
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {telegramConnected ? 'Telegram Notification Settings' : 'Never Miss an Update on XSM Market'}
-                </h2>
-              </div>
-              <button
-                onClick={() => setShowTelegramPopup(false)}
-                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white cursor-pointer"
-                aria-label="Close popup"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <TelegramConnectCard />
-
-            <div className="mt-3 flex justify-end">
-              <button
-                onClick={() => setShowTelegramPopup(false)}
-                className="text-xs text-slate-500 hover:text-slate-800 dark:text-gray-400 dark:hover:text-white px-3 py-1.5 cursor-pointer"
-              >
-                {telegramConnected ? 'Close' : 'Maybe Later'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

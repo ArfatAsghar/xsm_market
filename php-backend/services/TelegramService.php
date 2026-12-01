@@ -166,7 +166,7 @@ class TelegramService {
         try {
             $pdo = Database::getConnection();
             $stmt = $pdo->prepare("
-                SELECT telegram_chat_id, telegram_notifications_enabled,
+                SELECT isAdmin, role, telegram_chat_id, telegram_notifications_enabled,
                        telegram_pref_messages, telegram_pref_deals,
                        telegram_pref_listings, telegram_pref_kyc
                 FROM users WHERE id = ? LIMIT 1
@@ -174,7 +174,11 @@ class TelegramService {
             $stmt->execute([$userId]);
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if (!$user || empty($user['telegram_chat_id']) || empty($user['telegram_notifications_enabled'])) {
+            if (!$user || (empty($user['isAdmin']) && !in_array($user['role'] ?? '', ['admin', 'manager'], true))) {
+                return false;
+            }
+
+            if (empty($user['telegram_chat_id']) || empty($user['telegram_notifications_enabled'])) {
                 return false;
             }
 
@@ -245,11 +249,11 @@ class TelegramService {
                 $sentChatIds[] = $adminGroupChatId;
             }
 
-            // Also notify any admin accounts that have personally connected their Telegram
+            // Also notify any admin/manager accounts that have personally connected their Telegram
             $pdo = Database::getConnection();
             $stmt = $pdo->query("
                 SELECT telegram_chat_id FROM users
-                WHERE isAdmin = 1
+                WHERE (isAdmin = 1 OR role IN ('admin', 'manager'))
                   AND telegram_chat_id IS NOT NULL
                   AND telegram_chat_id != ''
                   AND telegram_notifications_enabled = 1
@@ -313,30 +317,38 @@ class TelegramService {
             if ($token === '') {
                 self::sendMessage(
                     $chatId,
-                    "👋 <b>Welcome to XSM Market Notifications Bot!</b>\n\nTo connect your account, open your <b>Profile Settings</b> on XSM Market and click <b>Connect Telegram</b>.\n\nYour Chat ID: <code>{$chatId}</code>",
-                    '🔗 Open Profile Settings',
-                    '/profile'
+                    "👋 <b>Welcome to XSM Market Admin Bot!</b>\n\nThis bot sends real-time <b>Admin Notifications</b> (pending listings, edited listings, chat agent requests, deals, KYC, and support).\n\nTo connect your admin account, open the <b>Admin Dashboard</b> on XSM Market and click <b>Connect Telegram</b>.\n\nYour Chat ID: <code>{$chatId}</code>",
+                    '⚡ Open Admin Dashboard',
+                    '/admin-dashboard'
                 );
                 return;
             }
 
             try {
                 $pdo = Database::getConnection();
-                $stmt = $pdo->prepare("SELECT id, username FROM users WHERE telegram_link_token = ? LIMIT 1");
+                $stmt = $pdo->prepare("SELECT id, username, isAdmin, role FROM users WHERE telegram_link_token = ? LIMIT 1");
                 $stmt->execute([$token]);
                 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
                 if (!$user) {
                     self::sendMessage(
                         $chatId,
-                        "⚠️ <b>Link expired or invalid.</b>\n\nPlease go back to XSM Market and click <b>Connect Telegram</b> again to generate a fresh link.",
+                        "⚠️ <b>Link expired or invalid.</b>\n\nPlease go back to the XSM Market Admin Dashboard and click <b>Connect Telegram</b> again to generate a fresh link.",
                         '🔄 Try Again',
-                        '/profile'
+                        '/admin-dashboard'
                     );
                     return;
                 }
 
-                // Link this Telegram chat ID to the user and clear the one-time token
+                if (empty($user['isAdmin']) && !in_array($user['role'] ?? '', ['admin', 'manager'], true)) {
+                    self::sendMessage(
+                        $chatId,
+                        "⛔ <b>Admin Access Only</b>\n\nTelegram notifications are currently restricted to XSM Market Administrators."
+                    );
+                    return;
+                }
+
+                // Link this Telegram chat ID to the admin user and clear the one-time token
                 $upd = $pdo->prepare("
                     UPDATE users
                     SET telegram_chat_id = ?,
@@ -351,9 +363,9 @@ class TelegramService {
                 $safeUser = htmlspecialchars($user['username'], ENT_QUOTES, 'UTF-8');
                 self::sendMessage(
                     $chatId,
-                    "✅ <b>Telegram Connected!</b>\n\nYour XSM Market account (<b>@{$safeUser}</b>) is now linked.\n\nYou will receive instant alerts here for:\n• 💬 New messages\n• 🤝 New deals &amp; stage updates\n• 📝 Listing approvals &amp; rejections\n• 🛡️ KYC verification updates",
-                    '🏠 Go to XSM Market',
-                    '/'
+                    "✅ <b>Admin Telegram Connected!</b>\n\nYour XSM Market admin account (<b>@{$safeUser}</b>) is now linked.\n\nYou will receive instant admin alerts here for:\n• 📝 New &amp; edited listings pending approval\n• 🆘 Agent requested in chats\n• 🤝 New deals, payments &amp; disputes\n• 🛡️ KYC verification submissions\n• 📩 Contact &amp; support requests",
+                    '⚡ Open Admin Dashboard',
+                    '/admin-dashboard'
                 );
             } catch (Throwable $e) {
                 error_log('Telegram webhook /start error: ' . $e->getMessage());

@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/NOWPaymentsAPI.php';
 require_once __DIR__ . '/../utils/PaymentHelpers.php';
+require_once __DIR__ . '/../helpers/NotificationHelper.php';
 
 // Load environment variables - try multiple locations
 $envFile = __DIR__ . '/../.env';
@@ -219,6 +220,16 @@ try {
             }
 
             logWebhook("VIP activated via webhook for user {$vipUserId} until {$newVipUntil}");
+            if (class_exists('NotificationHelper')) {
+                try {
+                    NotificationHelper::notifyAdmin(
+                        "VIP Crypto Payment Confirmed",
+                        "User ID: #{$vipUserId}\nDuration: {$vipMonths} month(s)\nPaid: {$actuallyPaid} {$payCurrency}\nActive Until: {$newVipUntil}",
+                        '/admin-dashboard',
+                        '👑 View in Admin Panel'
+                    );
+                } catch (Throwable $tgEx) {}
+            }
         } else {
             $pdo->prepare("UPDATE vip_purchases SET payment_status = ? WHERE payment_id = ?")->execute([$paymentStatus, $paymentId]);
         }
@@ -362,6 +373,19 @@ function handleSuccessfulPayment($pdo, $dealId, $paymentId, $webhookData) {
     logWebhook($applied ? '✅ Deal marked as fee paid via webhook' : 'ℹ️ Deal already marked as fee paid, skipping', [
         'deal_id' => $dealId
     ]);
+
+    if ($applied && class_exists('NotificationHelper')) {
+        try {
+            $paidAmt = $webhookData['actually_paid'] ?? 'N/A';
+            $paidCur = $webhookData['pay_currency'] ?? 'crypto';
+            NotificationHelper::notifyAdmin(
+                "Escrow Crypto Fee Paid (Deal #{$dealId})",
+                "Deal ID: #{$dealId}\nPayment ID: {$paymentId}\nPaid: {$paidAmt} {$paidCur}",
+                '/admin-dashboard',
+                '💰 View Deal'
+            );
+        } catch (Throwable $tgEx) {}
+    }
 }
 
 function handleFailedPayment($pdo, $dealId, $paymentId, $webhookData) {

@@ -1485,6 +1485,18 @@ public function getUserByUsername($username) {
                 error_log('VIP purchase notification error: ' . $notifEx->getMessage());
             }
 
+            if (class_exists('NotificationHelper')) {
+                try {
+                    $vipBuyer = $user['username'] ?? "User #{$user['id']}";
+                    NotificationHelper::notifyAdmin(
+                        "VIP Membership Activated",
+                        "User: @{$vipBuyer}\nDuration: {$months} month(s)\nPrice: \${$price}\nActive Until: {$newVipUntil}",
+                        '/admin-dashboard',
+                        '👑 View in Admin Panel'
+                    );
+                } catch (Throwable $tgEx) {}
+            }
+
             Response::json([
                 'success' => true,
                 'message' => "VIP activated for {$months} month(s)!",
@@ -1567,6 +1579,18 @@ public function getUserByUsername($username) {
                                 '/profile', 0, NOW())
                     ")->execute([(int)$user['id']]);
                 } catch (Throwable $notifEx) {}
+
+                if (class_exists('NotificationHelper')) {
+                    try {
+                        $vipBuyer = $user['username'] ?? "User #{$user['id']}";
+                        NotificationHelper::notifyAdmin(
+                            "VIP Membership Activated (Rewards)",
+                            "User: @{$vipBuyer}\nDuration: {$months} month(s)\nActive Until: {$newVipUntil}",
+                            '/admin-dashboard',
+                            '👑 View in Admin Panel'
+                        );
+                    } catch (Throwable $tgEx) {}
+                }
 
                 Response::json([
                     'success' => true,

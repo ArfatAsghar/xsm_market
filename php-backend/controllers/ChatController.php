@@ -1102,6 +1102,26 @@ class ChatController {
                         );
                     }
 
+                    // Also alert admins on Telegram if this is a Website Agent or support-requested chat and sender is not admin
+                    if (class_exists('NotificationHelper') && empty($user['isAdmin']) && !in_array($user['role'] ?? '', ['admin', 'manager'], true)) {
+                        try {
+                            $chatMetaStmt = $this->db->prepare("SELECT name, support_requested FROM chats WHERE id = ? LIMIT 1");
+                            $chatMetaStmt->execute([$chatId]);
+                            $chatMeta = $chatMetaStmt->fetch(PDO::FETCH_ASSOC);
+                            if ($chatMeta && (!empty($chatMeta['support_requested']) || ($chatMeta['name'] ?? '') === 'Website Agent')) {
+                                $tag = !empty($chatMeta['support_requested']) ? 'Support Chat Message' : 'Website Agent Message';
+                                NotificationHelper::notifyAdmin(
+                                    "{$tag} (Chat #{$chatId})",
+                                    "From: @{$senderName}\nMessage: {$preview}",
+                                    '/admin-dashboard',
+                                    '💬 Open Admin Panel'
+                                );
+                            }
+                        } catch (Throwable $adminChatEx) {
+                            error_log('Admin chat Telegram notify error: ' . $adminChatEx->getMessage());
+                        }
+                    }
+
                     // Send instant email notification to recipient if they are not active in this chat room
                     // Throttled: max 1 notification email every 10 minutes to avoid flooding
                     if (!empty($recipient['email'])) {
@@ -1641,6 +1661,20 @@ class ChatController {
             $stmt->execute([$chatId, $currentUserId, 'member']);
             $stmt->execute([$chatId, $agentId, 'admin']);
 
+            if (class_exists('NotificationHelper')) {
+                try {
+                    $requesterName = $user['username'] ?? "User #{$currentUserId}";
+                    NotificationHelper::notifyAdmin(
+                        "New Website Agent Chat (#{$chatId})",
+                        "User: @{$requesterName} started a direct Website Agent support chat.",
+                        '/admin-dashboard',
+                        '💬 View in Admin Panel'
+                    );
+                } catch (Throwable $e) {
+                    error_log('Admin Website Agent chat notify error: ' . $e->getMessage());
+                }
+            }
+
             http_response_code(201);
             echo json_encode([
                 'id' => $chatId,
@@ -1704,6 +1738,20 @@ class ChatController {
 
             // Also update the chat's last message time
             $this->db->prepare("UPDATE chats SET updatedAt = NOW(), lastMessageTime = NOW() WHERE id = ?")->execute([$chatId]);
+
+            if (class_exists('NotificationHelper')) {
+                try {
+                    $requesterName = $user['username'] ?? 'User';
+                    NotificationHelper::notifyAdmin(
+                        "Agent Requested in Chat #{$chatId}",
+                        "User: @{$requesterName}\nChat ID: #{$chatId}\nA user has requested admin/agent assistance in this conversation.",
+                        '/admin-dashboard',
+                        '🆘 View Support Request'
+                    );
+                } catch (Throwable $e) {
+                    error_log('Admin requestAgentForChat notify error: ' . $e->getMessage());
+                }
+            }
 
             http_response_code(200);
             echo json_encode(['success' => true, 'message' => 'Agent request sent successfully']);

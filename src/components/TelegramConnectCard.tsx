@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Send, CheckCircle, Bell, Unlink, RefreshCw, Shield, ExternalLink } from 'lucide-react';
+import { Send, CheckCircle, Bell, Unlink, RefreshCw, Shield, ExternalLink, Copy } from 'lucide-react';
 import {
   getTelegramStatus,
   generateTelegramLinkToken,
@@ -26,6 +26,7 @@ const TelegramConnectCard: React.FC<TelegramConnectCardProps> = ({ isAdminMode =
   const [connecting, setConnecting] = useState(false);
   const [testing, setTesting] = useState(false);
   const [deepLink, setDeepLink] = useState<string | null>(null);
+  const [linkToken, setLinkToken] = useState<string | null>(null);
 
   // Admin settings state
   const [adminChatId, setAdminChatId] = useState('');
@@ -62,6 +63,7 @@ const TelegramConnectCard: React.FC<TelegramConnectCardProps> = ({ isAdminMode =
       setConnecting(true);
       const data = await generateTelegramLinkToken();
       setDeepLink(data.deepLink);
+      setLinkToken(data.token);
       window.open(data.deepLink, '_blank', 'noopener,noreferrer');
       toast({
         title: 'Telegram Bot Opened ✈️',
@@ -233,18 +235,47 @@ const TelegramConnectCard: React.FC<TelegramConnectCardProps> = ({ isAdminMode =
       </div>
 
       {deepLink && !status?.connected && (
-        <div className="mt-3 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200 flex items-center justify-between gap-2 flex-wrap">
-          <span>
-            1. Open the bot and tap <strong>START</strong>. 2. Click <strong>Refresh</strong> once started.
-          </span>
-          <a
-            href={deepLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sky-400 hover:underline font-semibold"
-          >
-            Open @{status?.botUsername || 'xsm_market_bot'} <ExternalLink className="w-3 h-3" />
-          </a>
+        <div className="mt-3 p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span>
+              1. Open the bot and tap <strong>START</strong>. 2. Click <strong>Refresh</strong> once started.
+            </span>
+            <div className="flex items-center gap-3 flex-wrap">
+              {linkToken && (
+                <a
+                  href={`tg://resolve?domain=${status?.botUsername || 'xsm_market_bot'}&start=${linkToken}`}
+                  className="inline-flex items-center gap-1 text-emerald-400 hover:underline font-semibold"
+                >
+                  Open in Telegram App <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              <a
+                href={deepLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sky-400 hover:underline font-semibold"
+              >
+                Open @{status?.botUsername || 'xsm_market_bot'} <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+          {linkToken && (
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-sky-500/20">
+              <span className="text-[11px] text-sky-300/90">
+                If <code>t.me</code> is blocked in your browser, paste this command to <strong>@{status?.botUsername || 'xsm_market_bot'}</strong> in Telegram:
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(`/start ${linkToken}`);
+                  toast({ title: 'Command Copied', description: `Paste /start ${linkToken} into @${status?.botUsername || 'xsm_market_bot'}` });
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/30 font-mono text-[11px] cursor-pointer"
+              >
+                <Copy className="w-3 h-3" /> Copy /start command
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -4,7 +4,7 @@ import {
   Users, ShoppingBag, MessageSquare, FileText,
   Bell, DollarSign, ShieldCheck, Mail, Gift,
   ArrowLeft, ChevronRight, Sparkles, Search, ExternalLink,
-  SlidersHorizontal, CheckCircle, Zap
+  SlidersHorizontal, CheckCircle, Zap, Send
 } from 'lucide-react';
 import ManageUsers from '@/components/admin/ManageUsers';
 import ReviewListings from '@/components/admin/ReviewListings';
@@ -81,6 +81,7 @@ const AdminDashboard: React.FC = () => {
       case 'financial-records': return 'Financial Analytics & Volume';
       case 'website-updates': return 'Announcements & Updates';
       case 'api-extractors': return 'Platform API Extractor Controls';
+      case 'telegram-alerts': return 'Admin Telegram Alerts';
       default: return viewKey.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
     }
   };
@@ -189,6 +190,16 @@ const AdminDashboard: React.FC = () => {
       accent: 'from-amber-500/20 to-yellow-600/10 text-amber-600 dark:text-yellow-400',
       tag: 'API Controls',
       isHighlight: true
+    }] : []),
+    ...(isCurrentUserAdmin || isCurrentUserManager ? [{
+      id: 'telegram-alerts',
+      name: 'Telegram Alerts',
+      desc: 'Connect admin Telegram, manage alert filters, and configure broadcast group notifications.',
+      category: 'platform',
+      categoryLabel: 'Notifications',
+      icon: Send,
+      accent: 'from-sky-500/20 to-sky-600/10 text-sky-600 dark:text-sky-400',
+      tag: 'Admin Bot'
     }] : [])
   ];
 
@@ -222,6 +233,8 @@ const AdminDashboard: React.FC = () => {
         return <AdminWebsiteUpdates />;
       case 'api-extractors':
         return <AdminExtractorControls />;
+      case 'telegram-alerts':
+        return <TelegramConnectCard isAdminMode={isCurrentUserAdmin} />;
       default:
         return (
           <div className="space-y-8">
@@ -329,9 +342,6 @@ const AdminDashboard: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Telegram Notifications & Admin Alerts Control */}
-            <TelegramConnectCard isAdminMode={isCurrentUserAdmin} />
 
             {/* Management Modules Grid */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-3">

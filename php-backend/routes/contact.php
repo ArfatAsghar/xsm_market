@@ -18,7 +18,7 @@ if (!Validation::isValidEmail($email)) {
 
 try {
     // Send email to admin
-    $adminEmail = getenv('ADMIN_EMAIL') ?: 'admin@xsmmarket.com';
+    $adminEmail = getenv('SUPPORT_EMAIL') ?: 'info@xsmmarket.com';
     
     $emailSubject = "Contact Form: $subject";
     $emailMessage = "

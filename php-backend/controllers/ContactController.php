@@ -145,7 +145,7 @@ class ContactController {
         $category = $formData['category'];
         $message = $formData['message'];
         
-        $adminEmail = getenv('GMAIL_USER');
+        $adminEmail = getenv('SUPPORT_EMAIL') ?: 'info@xsmmarket.com';
         $emailSubject = "[XSM Market Contact] $category: $subject";
         
         $emailBody = "

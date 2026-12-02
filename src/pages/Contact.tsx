@@ -128,7 +128,7 @@ const Contact: React.FC<ContactProps> = () => {
                   <Mail className="w-5 h-5 text-xsm-yellow flex-shrink-0" />
                   <div>
                     <div className="text-white font-medium">Email Address</div>
-                    <div className="text-xsm-light-gray">support@xsmmarket.com</div>
+                    <div className="text-xsm-light-gray">info@xsmmarket.com</div>
                   </div>
                 </div>
 

@@ -139,7 +139,7 @@ const SellerDeals: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-xsm-dark-blue p-6">
+      <div className="min-h-screen bg-background p-6">
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-xsm-yellow"></div>
@@ -151,15 +151,15 @@ const SellerDeals: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-xsm-dark-blue p-6">
+      <div className="min-h-screen bg-background p-6">
         <div className="max-w-6xl mx-auto">
-          <div className="bg-red-900 border border-red-700 rounded-lg p-6 text-center">
-            <AlertCircle className="mx-auto mb-4 text-red-400" size={48} />
-            <h2 className="text-xl font-bold text-white mb-2">Error Loading Deals</h2>
-            <p className="text-red-200 mb-4">{error}</p>
+          <div className="bg-red-50 dark:bg-red-900/80 border border-red-200 dark:border-red-700 rounded-lg p-6 text-center">
+            <AlertCircle className="mx-auto mb-4 text-red-500 dark:text-red-400" size={48} />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Error Loading Deals</h2>
+            <p className="text-red-700 dark:text-red-200 mb-4">{error}</p>
             <button
               onClick={fetchSellerDeals}
-              className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors"
+              className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition-colors cursor-pointer"
             >
               Try Again
             </button>
@@ -170,18 +170,18 @@ const SellerDeals: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-xsm-dark-blue p-6">
+    <div className="min-h-screen bg-background text-foreground p-6">
       <div className="max-w-6xl mx-auto">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Seller Deals</h1>
-          <p className="text-xsm-light-gray">Review and manage your incoming deal requests</p>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Seller Deals</h1>
+          <p className="text-slate-600 dark:text-xsm-light-gray">Review and manage your incoming deal requests</p>
         </div>
 
         {deals.length === 0 ? (
-          <div className="bg-xsm-dark-gray rounded-lg p-8 text-center">
-            <DollarSign className="mx-auto mb-4 text-xsm-light-gray" size={48} />
-            <h2 className="text-xl font-bold text-white mb-2">No Deals Yet</h2>
-            <p className="text-xsm-light-gray">
+          <div className="bg-white dark:bg-xsm-dark-gray border border-slate-200 dark:border-gray-700 rounded-lg p-8 text-center shadow-sm">
+            <DollarSign className="mx-auto mb-4 text-slate-400 dark:text-xsm-light-gray" size={48} />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No Deals Yet</h2>
+            <p className="text-slate-600 dark:text-xsm-light-gray">
               When buyers create deals for your channels, they will appear here for your review.
             </p>
           </div>
@@ -190,12 +190,12 @@ const SellerDeals: React.FC = () => {
             {deals.map((deal) => (
               <div
                 key={deal.id}
-                className="bg-xsm-dark-gray rounded-lg p-6 border border-gray-700 hover:border-xsm-yellow transition-colors"
+                className="bg-white dark:bg-xsm-dark-gray rounded-lg p-6 border border-slate-200 dark:border-gray-700 hover:border-xsm-yellow transition-colors shadow-sm"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex-1">
                     <div className="flex items-center space-x-4 mb-4">
-                      <h3 className="text-xl font-bold text-white">{deal.channel_title}</h3>
+                      <h3 className="text-xl font-bold text-slate-900 dark:text-white">{deal.channel_title}</h3>
                       <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(deal.deal_status)}`}>
                         {getStatusText(deal.deal_status)}
                       </span>
@@ -208,48 +208,48 @@ const SellerDeals: React.FC = () => {
                     
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Transaction ID</p>
-                        <p className="text-white font-mono text-sm">{deal.transaction_id}</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Transaction ID</p>
+                        <p className="text-slate-900 dark:text-white font-mono text-sm">{deal.transaction_id}</p>
                       </div>
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Buyer</p>
-                        <p className="text-white font-medium">{deal.buyer_username}</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Buyer</p>
+                        <p className="text-slate-900 dark:text-white font-medium">{deal.buyer_username}</p>
                       </div>
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Created</p>
-                        <p className="text-white">{formatDate(deal.created_at)}</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Created</p>
+                        <p className="text-slate-900 dark:text-white">{formatDate(deal.created_at)}</p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Sale Price</p>
-                        <p className="text-green-400 font-bold text-lg">${deal.channel_price}</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Sale Price</p>
+                        <p className="text-emerald-600 dark:text-green-400 font-bold text-lg">${deal.channel_price}</p>
                       </div>
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Escrow Fee</p>
-                        <p className="text-white">${deal.escrow_fee}</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Escrow Fee</p>
+                        <p className="text-slate-900 dark:text-white">${deal.escrow_fee}</p>
                       </div>
                       <div>
-                        <p className="text-xsm-light-gray text-sm">Payment Methods</p>
-                        <p className="text-white">{(deal.payment_methods || []).length} selected</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm">Payment Methods</p>
+                        <p className="text-slate-900 dark:text-white">{(deal.payment_methods || []).length} selected</p>
                       </div>
                     </div>
 
                     {(deal.payment_methods || []).length > 0 && (
                       <div className="mb-4">
-                        <p className="text-xsm-light-gray text-sm mb-2">Available Payment Methods:</p>
+                        <p className="text-slate-500 dark:text-xsm-light-gray text-sm mb-2">Available Payment Methods:</p>
                         <div className="flex flex-wrap gap-2">
                           {(deal.payment_methods || []).slice(0, 3).map((method, index) => (
                             <span
                               key={index}
-                              className="px-2 py-1 bg-gray-700 text-white rounded text-sm"
+                              className="px-2 py-1 bg-slate-100 dark:bg-gray-700 text-slate-800 dark:text-white rounded text-sm"
                             >
                               {method.name}
                             </span>
                           ))}
                           {(deal.payment_methods || []).length > 3 && (
-                            <span className="px-2 py-1 bg-gray-600 text-white rounded text-sm">
+                            <span className="px-2 py-1 bg-slate-200 dark:bg-gray-600 text-slate-800 dark:text-white rounded text-sm">
                               +{(deal.payment_methods || []).length - 3} more
                             </span>
                           )}
@@ -258,7 +258,7 @@ const SellerDeals: React.FC = () => {
                     )}
 
                     {deal.seller_agreed && deal.seller_agreed_at && (
-                      <div className="flex items-center space-x-2 text-green-400 text-sm">
+                      <div className="flex items-center space-x-2 text-emerald-600 dark:text-green-400 text-sm">
                         <CheckCircle size={16} />
                         <span>You agreed to terms on {formatDate(deal.seller_agreed_at)}</span>
                       </div>

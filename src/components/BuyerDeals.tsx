@@ -253,67 +253,67 @@ const BuyerDeals: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-xsm-dark-bg flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-xsm-yellow"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-xsm-dark-bg">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">My Deals</h1>
-          <p className="text-xsm-light-gray">Track and manage your channel purchase deals</p>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">My Deals</h1>
+          <p className="text-slate-600 dark:text-xsm-light-gray">Track and manage your channel purchase deals</p>
         </div>
 
         {/* Deals List */}
         {deals.length === 0 ? (
-          <div className="bg-gray-800 rounded-lg p-8 text-center">
-            <FileText className="mx-auto text-gray-600 mb-4" size={48} />
-            <h3 className="text-lg font-medium text-white mb-2">No Deals Found</h3>
-            <p className="text-gray-400">You haven't created any deals yet. Browse channels to start your first deal!</p>
+          <div className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-lg p-8 text-center shadow-sm">
+            <FileText className="mx-auto text-slate-400 dark:text-gray-600 mb-4" size={48} />
+            <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">No Deals Found</h3>
+            <p className="text-slate-600 dark:text-gray-400">You haven't created any deals yet. Browse channels to start your first deal!</p>
           </div>
         ) : (
           <div className="space-y-6">
             {deals.map((deal) => (
-              <div key={deal.id} className="bg-gray-800 rounded-lg border border-gray-700 p-6">
+              <div key={deal.id} className="bg-white dark:bg-gray-800 rounded-lg border border-slate-200 dark:border-gray-700 p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center space-x-3">
-                    <h3 className="text-xl font-semibold text-white">{deal.channel_title}</h3>
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(deal.deal_status)} bg-gray-700`}>
+                    <h3 className="text-xl font-semibold text-slate-900 dark:text-white">{deal.channel_title}</h3>
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(deal.deal_status)} bg-slate-100 dark:bg-gray-700`}>
                       {getStatusText(deal.deal_status)}
                     </span>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm text-gray-400">Transaction ID</p>
-                    <p className="font-mono text-sm text-white">{deal.transaction_id}</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400">Transaction ID</p>
+                    <p className="font-mono text-sm text-slate-900 dark:text-white">{deal.transaction_id}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                  <div className="bg-gray-700 rounded-lg p-3">
-                    <p className="text-sm text-gray-400 mb-1">Seller</p>
-                    <p className="font-medium text-white flex items-center">
+                  <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-3">
+                    <p className="text-sm text-slate-500 dark:text-gray-400 mb-1">Seller</p>
+                    <p className="font-medium text-slate-900 dark:text-white flex items-center">
                       <User size={16} className="mr-1" />
                       {deal.seller_username}
                     </p>
                   </div>
 
-                  <div className="bg-gray-700 rounded-lg p-3">
-                    <p className="text-sm text-gray-400 mb-1">Channel Price</p>
-                    <p className="font-semibold text-green-400">{formatCurrency(deal.channel_price)}</p>
+                  <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-3">
+                    <p className="text-sm text-slate-500 dark:text-gray-400 mb-1">Channel Price</p>
+                    <p className="font-semibold text-emerald-600 dark:text-green-400">{formatCurrency(deal.channel_price)}</p>
                   </div>
 
-                  <div className="bg-gray-700 rounded-lg p-3">
-                    <p className="text-sm text-gray-400 mb-1">Transaction Fee</p>
-                    <p className="font-medium text-xsm-yellow">{formatCurrency(deal.escrow_fee)}</p>
+                  <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-3">
+                    <p className="text-sm text-slate-500 dark:text-gray-400 mb-1">Transaction Fee</p>
+                    <p className="font-medium text-amber-600 dark:text-xsm-yellow">{formatCurrency(deal.escrow_fee)}</p>
                   </div>
 
-                  <div className="bg-gray-700 rounded-lg p-3">
-                    <p className="text-sm text-gray-400 mb-1">Created</p>
-                    <p className="font-medium text-white flex items-center">
+                  <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-3">
+                    <p className="text-sm text-slate-500 dark:text-gray-400 mb-1">Created</p>
+                    <p className="font-medium text-slate-900 dark:text-white flex items-center">
                       <Calendar size={16} className="mr-1" />
                       {formatDate(deal.created_at)}
                     </p>
@@ -321,42 +321,42 @@ const BuyerDeals: React.FC = () => {
                 </div>
 
                 {/* Deal Progress */}
-                <div className="bg-gray-700 rounded-lg p-4 mb-4">
-                  <h4 className="text-sm font-medium text-white mb-3">Deal Progress</h4>
-                  <div className="flex items-center space-x-4 text-sm">
+                <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-4 mb-4">
+                  <h4 className="text-sm font-medium text-slate-900 dark:text-white mb-3">Deal Progress</h4>
+                  <div className="flex flex-wrap items-center gap-4 text-sm">
                     <div className="flex items-center space-x-2">
-                      <CheckCircle className="text-green-400" size={16} />
-                      <span className="text-white">Deal Created</span>
+                      <CheckCircle className="text-emerald-500 dark:text-green-400" size={16} />
+                      <span className="text-slate-900 dark:text-white">Deal Created</span>
                     </div>
                     <div className="flex items-center space-x-2">
                       {deal.seller_agreed ? (
-                        <CheckCircle className="text-green-400" size={16} />
+                        <CheckCircle className="text-emerald-500 dark:text-green-400" size={16} />
                       ) : (
-                        <Clock className="text-yellow-400" size={16} />
+                        <Clock className="text-amber-500 dark:text-yellow-400" size={16} />
                       )}
-                      <span className="text-white">Seller Agreement</span>
+                      <span className="text-slate-900 dark:text-white">Seller Agreement</span>
                     </div>
                     <div className="flex items-center space-x-2">
                       {deal.transaction_fee_paid ? (
-                        <CheckCircle className="text-green-400" size={16} />
+                        <CheckCircle className="text-emerald-500 dark:text-green-400" size={16} />
                       ) : (
-                        <Clock className="text-gray-400" size={16} />
+                        <Clock className="text-slate-400 dark:text-gray-400" size={16} />
                       )}
-                      <span className="text-white">Transaction Fee</span>
+                      <span className="text-slate-900 dark:text-white">Transaction Fee</span>
                     </div>
                     <div className="flex items-center space-x-2">
                       {deal.seller_gave_rights ? (
-                        <CheckCircle className="text-green-400" size={16} />
+                        <CheckCircle className="text-emerald-500 dark:text-green-400" size={16} />
                       ) : deal.agent_email_sent ? (
-                        <Clock className="text-blue-400" size={16} />
+                        <Clock className="text-blue-500 dark:text-blue-400" size={16} />
                       ) : (
-                        <Clock className="text-gray-400" size={16} />
+                        <Clock className="text-slate-400 dark:text-gray-400" size={16} />
                       )}
-                      <span className="text-white">Agent Access</span>
+                      <span className="text-slate-900 dark:text-white">Agent Access</span>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Clock className="text-gray-400" size={16} />
-                      <span className="text-white">Channel Transfer</span>
+                      <Clock className="text-slate-400 dark:text-gray-400" size={16} />
+                      <span className="text-slate-900 dark:text-white">Channel Transfer</span>
                     </div>
                   </div>
                 </div>
@@ -365,17 +365,17 @@ const BuyerDeals: React.FC = () => {
                 {deal.assigned_email && (
                   <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3.5 mb-4 flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-amber-400">Assigned Escrow Agent Email</p>
-                      <p className="text-sm font-mono font-medium text-white mt-0.5">{deal.assigned_email}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Assigned Escrow Agent Email</p>
+                      <p className="text-sm font-mono font-medium text-slate-900 dark:text-white mt-0.5">{deal.assigned_email}</p>
                     </div>
-                    <span className="text-xs px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-medium">Verified Pool Agent</span>
+                    <span className="text-xs px-2.5 py-1 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-medium">Verified Pool Agent</span>
                   </div>
                 )}
 
                 {/* Payment Methods Preview */}
                 {deal.payment_methods && deal.payment_methods.length > 0 && (
-                  <div className="bg-gray-700 rounded-lg p-4 mb-4">
-                    <h4 className="text-sm font-medium text-white mb-2">Selected Payment Methods</h4>
+                  <div className="bg-slate-50 dark:bg-gray-700 rounded-lg p-4 mb-4">
+                    <h4 className="text-sm font-medium text-slate-900 dark:text-white mb-2">Selected Payment Methods</h4>
                     <div className="flex flex-wrap gap-2">
                       {deal.payment_methods.map((method) => (
                         <span

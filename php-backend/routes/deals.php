@@ -594,8 +594,8 @@ try {
         echo json_encode($result);
         exit;
     }
-    // Handle GET /deals/{id} - Get specific deal
-    elseif ($method === 'GET' && preg_match('/^\/deals\/([^\/]+)$/', $path, $matches)) {
+    // Handle GET /deals/{id} - Get specific deal (exclude /deals/seller and /deals/buyer)
+    elseif ($method === 'GET' && !in_array($path, ['/deals/seller', '/deals/buyer'], true) && preg_match('/^\/deals\/([^\/]+)$/', $path, $matches)) {
         $deal_param = $matches[1];
         
         $currentUser = getCurrentUser();

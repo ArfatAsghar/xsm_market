@@ -405,7 +405,7 @@ const AdList: React.FC<AdListProps> = ({
     <div className="space-y-6">
       {/* Ad Grid - reduced card width with responsive 2 to 6 column layout */}
       <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-3.5">
-        {displayAds.map((ad) => {
+        {displayAds.map((ad, index) => {
           const isVipListing = Boolean(
             ad.seller?.isVip ||
             (ad as any).seller_isVip ||
@@ -435,7 +435,7 @@ const AdList: React.FC<AdListProps> = ({
                   <img 
                     src={getListingImage(ad)}
                     alt={ad.title}
-                    loading="lazy"
+                    loading={index < 4 ? 'eager' : 'lazy'}
                     decoding="async"
                     className="w-full h-full object-contain bg-black transition-all duration-500 ease-in-out p-1.5"
                     style={{ objectPosition: 'center' }}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from '@/context/AuthProvider';
@@ -15,30 +15,31 @@ import ErrorBoundary from './components/ErrorBoundary';
 import BannedScreen from './components/BannedScreen';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
-import SellChannel from './pages/SellChannel';
-import Chat from './pages/Chat';
-import Profile from './pages/Profile';
-import PublicProfile from './pages/PublicProfile';
+import Login from './pages/Login';
+import NotFound from './pages/NotFound';
 import ProfileRedirect from './components/ProfileRedirect';
 import UsernameRedirect from './components/UsernameRedirect';
-import NotFound from './pages/NotFound';
-import About from './pages/About';
-import Terms from './pages/Terms';
-import Privacy from './pages/Privacy';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import Verify from './pages/Verify';
-import EmailVerify from './pages/EmailVerify';
-import ForgotPassword from './pages/ForgotPassword';
-import AdminDashboard from './pages/AdminDashboard';
-import Contact from './pages/Contact';
-import SellerDeals from './components/SellerDeals';
-import BuyerDeals from './components/BuyerDeals';
-import AdDetails from './pages/AdDetails';
-import Notifications from './pages/Notifications';
-import ReferralDashboard from './pages/ReferralDashboard';
 import ReferralRedirect from './pages/ReferralRedirect';
 import { getBanData, handleBanResponse, BanData, clearBanData, API_URL } from '@/services/auth';
+
+const SellChannel = lazy(() => import('./pages/SellChannel'));
+const Chat = lazy(() => import('./pages/Chat'));
+const Profile = lazy(() => import('./pages/Profile'));
+const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+const About = lazy(() => import('./pages/About'));
+const Terms = lazy(() => import('./pages/Terms'));
+const Privacy = lazy(() => import('./pages/Privacy'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Verify = lazy(() => import('./pages/Verify'));
+const EmailVerify = lazy(() => import('./pages/EmailVerify'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const Contact = lazy(() => import('./pages/Contact'));
+const SellerDeals = lazy(() => import('./components/SellerDeals'));
+const BuyerDeals = lazy(() => import('./components/BuyerDeals'));
+const AdDetails = lazy(() => import('./pages/AdDetails'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const ReferralDashboard = lazy(() => import('./pages/ReferralDashboard'));
 
 // Inner component that has access to AuthContext
 const AppContent: React.FC = () => {
@@ -144,7 +145,8 @@ const AppContent: React.FC = () => {
         <Sonner />
         <Navbar />
         <main className="animate-fade-in">
-          <Routes>
+          <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-xsm-yellow" /></div>}>
+            <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/sell" element={<SellChannel />} />
             <Route path="/chat" element={<Chat />} />
@@ -190,7 +192,8 @@ const AppContent: React.FC = () => {
             {/* Catch-all route for potential usernames - this must be last before the final 404 */}
             <Route path="/:possibleUsername" element={<UsernameRedirect />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </main>
 
       </ErrorBoundary>

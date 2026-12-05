@@ -63,6 +63,23 @@ DirectoryIndex index.html index.php
   </IfModule>
 </Files>
 
+# Enable Gzip compression for faster JS/CSS/JSON/HTML delivery
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+# Long-term browser caching for hashed Vite assets & static images
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>
+
 # Allow CORS for API requests
 <IfModule mod_headers.c>
   Header always set Access-Control-Allow-Origin "*"

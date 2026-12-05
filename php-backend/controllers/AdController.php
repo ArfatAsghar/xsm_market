@@ -27,6 +27,9 @@ class AdController {
         if ($search) $filters['search'] = $search;
         
         try {
+            if (!headers_sent() && !ob_get_level() && extension_loaded('zlib') && strpos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false) {
+                ob_start('ob_gzhandler');
+            }
             $ads = Ad::getAll($limit, $offset, $filters);
             $total = Ad::count($filters);
             

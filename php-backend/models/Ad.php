@@ -256,6 +256,11 @@ class Ad {
         
         // Format response safely
         foreach ($ads as &$ad) {
+            // For public marketplace grid (!$isAdmin), skip heavy screenshots/additional_images blobs to keep /api/ads fast
+            if (!$isAdmin) {
+                $ad['screenshots'] = null;
+                $ad['additional_images'] = null;
+            }
             self::formatJsonFields($ad);
             
             // Compute seller isVip and KYC

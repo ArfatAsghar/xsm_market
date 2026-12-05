@@ -33,6 +33,8 @@ interface PaymentData {
   payment_id: string;
   payment_url?: string;
   qr_code_url?: string;
+  pay_address?: string;
+  network?: string;
   amount: number;
   currency: string;
   pay_currency: string;
@@ -425,7 +427,76 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
                 </div>
               </div>
 
-              {/* Payment Links */}
+              {/* Deposit Address & QR Code */}
+              {paymentData.pay_address && (
+                <div className="rounded-xl p-4 border space-y-3" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--xsm-primary)' }}>
+                      Send Exact Amount To Wallet
+                    </h3>
+                    {paymentData.network && (
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-500">
+                        Network: {paymentData.network}
+                      </span>
+                    )}
+                  </div>
+
+                  {paymentData.pay_amount && (
+                    <div className="flex items-center justify-between p-2.5 rounded-lg border" style={{ borderColor: 'var(--xsm-border)' }}>
+                      <div>
+                        <p className="text-[11px]" style={{ color: 'var(--xsm-light-gray)' }}>Exact Amount</p>
+                        <p className="font-mono text-sm font-bold" style={{ color: 'var(--xsm-text)' }}>
+                          {paymentData.pay_amount} {paymentData.pay_currency.toUpperCase()}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(String(paymentData.pay_amount))}
+                        className="px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        style={{ background: 'rgba(234, 179, 8, 0.15)', color: 'var(--xsm-primary)' }}
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="p-2.5 rounded-lg border space-y-1.5" style={{ borderColor: 'var(--xsm-border)' }}>
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px]" style={{ color: 'var(--xsm-light-gray)' }}>
+                        Deposit Address ({paymentData.pay_currency.toUpperCase()})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(paymentData.pay_address!)}
+                        className="px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        style={{ background: 'rgba(234, 179, 8, 0.15)', color: 'var(--xsm-primary)' }}
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy Address
+                      </button>
+                    </div>
+                    <p className="font-mono text-xs break-all select-all font-semibold" style={{ color: 'var(--xsm-text)' }}>
+                      {paymentData.pay_address}
+                    </p>
+                  </div>
+
+                  <div className="text-center pt-1">
+                    <img
+                      src={
+                        paymentData.qr_code_url ||
+                        `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(paymentData.pay_address)}`
+                      }
+                      alt="Payment QR Code"
+                      className="mx-auto rounded-lg bg-white p-2 shadow-md"
+                      style={{ width: '160px', height: '160px' }}
+                    />
+                    <p className="text-xs mt-2 font-medium" style={{ color: 'var(--xsm-light-gray)' }}>
+                      Scan with Binance, Trust Wallet, or any crypto wallet
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Payment Links (if hosted URL is provided) */}
               {paymentData.payment_url && (
                 <div className="space-y-3">
                   <a
@@ -438,18 +509,6 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
                     <ExternalLink className="w-4 h-4" />
                     <span>Open Payment Page</span>
                   </a>
-                  
-                  {paymentData.qr_code_url && (
-                    <div className="text-center p-4 rounded-xl border" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
-                      <img
-                        src={paymentData.qr_code_url}
-                        alt="Payment QR Code"
-                        className="mx-auto rounded-lg bg-white p-2 shadow-md"
-                        style={{ maxWidth: '180px' }}
-                      />
-                      <p className="text-xs mt-2 font-medium" style={{ color: 'var(--xsm-light-gray)' }}>Scan with your crypto wallet</p>
-                    </div>
-                  )}
                 </div>
               )}
 

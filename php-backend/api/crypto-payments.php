@@ -238,6 +238,7 @@ function createCryptoPayment() {
         
         if ($existingPayment) {
             // Return existing payment information
+            $existingMeta = !empty($existingPayment['webhook_data']) ? (json_decode($existingPayment['webhook_data'], true) ?: []) : [];
             echo json_encode([
                 'success' => true,
                 'message' => 'Payment already exists',
@@ -245,6 +246,9 @@ function createCryptoPayment() {
                     'payment_id' => $existingPayment['nowpayments_payment_id'],
                     'payment_url' => $existingPayment['payment_url'],
                     'qr_code_url' => $existingPayment['qr_code_url'],
+                    'pay_address' => $existingMeta['pay_address'] ?? null,
+                    'pay_amount' => $existingMeta['pay_amount'] ?? null,
+                    'network' => $existingMeta['network'] ?? null,
                     'amount' => $existingPayment['price_amount'],
                     'currency' => $existingPayment['price_currency'],
                     'pay_currency' => $existingPayment['pay_currency'],
@@ -306,6 +310,8 @@ function createCryptoPayment() {
                 'payment_id' => $paymentResponse['payment_id'],
                 'payment_url' => $paymentResponse['payment_url'] ?? null,
                 'qr_code_url' => $paymentResponse['qr_code_url'] ?? null,
+                'pay_address' => $paymentResponse['pay_address'] ?? null,
+                'network' => $paymentResponse['network'] ?? null,
                 'amount' => $paymentData['price_amount'],
                 'currency' => $paymentData['price_currency'],
                 'pay_currency' => $paymentData['pay_currency'],
@@ -394,6 +400,7 @@ function getPaymentStatus($dealId) {
             error_log("Failed to fetch latest payment status: " . $e->getMessage());
         }
         
+        $storedMeta = !empty($payment['webhook_data']) ? (json_decode($payment['webhook_data'], true) ?: []) : [];
         echo json_encode([
             'success' => true,
             'payment' => [
@@ -402,6 +409,9 @@ function getPaymentStatus($dealId) {
                 'amount' => $payment['price_amount'],
                 'currency' => $payment['price_currency'],
                 'pay_currency' => $payment['pay_currency'],
+                'pay_address' => $storedMeta['pay_address'] ?? null,
+                'pay_amount' => $storedMeta['pay_amount'] ?? null,
+                'network' => $storedMeta['network'] ?? null,
                 'actually_paid' => $payment['actually_paid'],
                 'payment_url' => $payment['payment_url'],
                 'qr_code_url' => $payment['qr_code_url'],

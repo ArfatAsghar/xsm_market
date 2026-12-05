@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Search, MoreVertical, CheckCircle, XCircle, AlertCircle, Eye, MessageCircle, Flag, Trash, X, Star, Users, DollarSign, Shield, Ban, Unlock, SlidersHorizontal, Clock, Layers, Upload } from 'lucide-react';
+import { Search, MoreVertical, CheckCircle, XCircle, AlertCircle, Eye, MessageCircle, Flag, Trash, X, Star, Users, DollarSign, Shield, Ban, Unlock, SlidersHorizontal, Clock, Layers, Upload, ExternalLink } from 'lucide-react';
 import AdminExtractorControls from './AdminExtractorControls';
 import {
   DropdownMenu,

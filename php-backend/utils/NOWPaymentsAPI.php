@@ -65,10 +65,6 @@ class NOWPaymentsAPI {
         return $this->makeRequest('/currencies');
     }
 
-    public function getSupportedCurrencies() {
-        return $this->getAvailableCurrencies();
-    }
-
     public function getEstimatedPrice($fromCurrency, $toCurrency, $amount) {
         $endpoint = "/estimate?amount={$amount}&currency_from={$fromCurrency}&currency_to={$toCurrency}";
         return $this->makeRequest($endpoint);
@@ -134,8 +130,7 @@ class NOWPaymentsAPI {
             'pay_currency' => strtolower($payCurrency),
             'order_id' => $orderId,
             'order_description' => "Escrow payment for deal #{$dealId}",
-            'customer_email' => null, // Will be set by the calling function
-            'case' => 'success'
+            'customer_email' => null // Will be set by the calling function
         ];
 
         return $this->createPayment($paymentData);

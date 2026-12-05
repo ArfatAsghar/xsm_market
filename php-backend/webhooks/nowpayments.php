@@ -13,7 +13,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/NOWPaymentsAPI.php';
 require_once __DIR__ . '/../utils/PaymentHelpers.php';
-require_once __DIR__ . '/../helpers/NotificationHelper.php';
+if (file_exists(__DIR__ . '/../helpers/NotificationHelper.php')) {
+    require_once __DIR__ . '/../helpers/NotificationHelper.php';
+}
 
 // Load environment variables - try multiple locations
 $envFile = __DIR__ . '/../.env';
@@ -34,8 +36,6 @@ if (file_exists($envFile)) {
     }
 }
 
-// Print to console when webhook is hit
-echo "🚀 NOWPayments Webhook Hit at " . date('Y-m-d H:i:s') . "\n";
 error_log("🚀 NOWPayments Webhook endpoint accessed at " . date('Y-m-d H:i:s'));
 
 // Log all webhook requests for debugging
@@ -83,13 +83,12 @@ function verifyNowPaymentsSignature($requestBody, $receivedSignature, $ipnSecret
 }
 
 try {
-    echo "📥 Processing webhook request...\n";
     error_log("📥 NOWPayments webhook - Processing request");
     
     // Only accept POST requests
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         http_response_code(405);
-        echo json_encode(['error' => 'Method not allowed']);
+        echo json_encode(['error' => 'Method not allowed', 'status' => 'webhook_endpoint_active']);
         exit();
     }
 
@@ -349,7 +348,7 @@ try {
         throw $e;
     }
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     logWebhook('Webhook processing failed', [
         'error' => $e->getMessage(), 
         'file' => $e->getFile(),

@@ -10,7 +10,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-require_once '../utils/NOWPaymentsAPI.php';
+if (!class_exists('Database')) {
+    require_once __DIR__ . '/../config/database.php';
+}
+require_once __DIR__ . '/../utils/NOWPaymentsAPI.php';
 
 try {
     $nowPayments = new NOWPaymentsAPI();
@@ -18,11 +21,11 @@ try {
     echo json_encode([
         'success' => true,
         'message' => 'NOWPayments API is working',
-        'environment' => $_ENV['NOW_PAYMENTS_ENVIRONMENT'] ?? 'sandbox',
-        'api_url' => $nowPayments->apiUrl ?? 'Not set',
-        'webhook_url' => $_ENV['NOW_PAYMENTS_WEBHOOK_URL'] ?? 'Not set'
+        'environment' => $_ENV['NOW_PAYMENTS_ENVIRONMENT'] ?? getenv('NOW_PAYMENTS_ENVIRONMENT') ?: 'sandbox',
+        'api_url' => $nowPayments->getApiUrl() ?: 'Not set',
+        'webhook_url' => $_ENV['NOW_PAYMENTS_WEBHOOK_URL'] ?? getenv('NOW_PAYMENTS_WEBHOOK_URL') ?: 'Not set'
     ]);
-} catch (Exception $e) {
+} catch (Throwable $e) {
     http_response_code(500);
     echo json_encode([
         'success' => false,

@@ -144,4 +144,8 @@ class NOWPaymentsAPI {
     public function getIPNSecret() {
         return $this->ipnSecret;
     }
+
+    public function getApiUrl() {
+        return $this->apiUrl;
+    }
 }

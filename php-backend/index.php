@@ -1069,7 +1069,7 @@ function handleCryptoPaymentsRoutes($path, $method) {
 }
 
 function handleTestNOWPayments() {
-    require_once __DIR__ . '/test_nowpayments_integration.php';
+    require_once __DIR__ . '/api/test-nowpayments.php';
 }
 
 function handleReferralRoutes($path, $method) {

@@ -438,14 +438,12 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
       return;
     }
 
-    const cleanUrl = formData.channelUrl.trim().toLowerCase();
-    const isYouTube = cleanUrl.includes('youtube.com') || cleanUrl.includes('youtu.be');
-
-    if (!isYouTube) {
+    const detectedPlat = detectPlatform(formData.channelUrl);
+    if (!detectedPlat) {
       toast({
         variant: "destructive",
         title: "Invalid URL",
-        description: "Invalid URL. Currently, only YouTube URLs are supported.",
+        description: "Please enter a valid YouTube, TikTok, Instagram, Facebook, Twitter/X, or Telegram link.",
       });
       return;
     }
@@ -462,14 +460,14 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
         setFormData(prev => ({
           ...prev,
           title: data.title || prev.title,
-          platform: 'youtube',
+          platform: data.platform || detectedPlat || prev.platform,
           subscribers: data.followers?.toString() || data.subscribers?.toString() || prev.subscribers,
           thumbnail: data.profilePicture || prev.thumbnail,
         }));
 
         toast({
           title: "Profile Extracted! ✨",
-          description: `Successfully extracted data from YouTube`,
+          description: `Successfully extracted data from ${data.platform || detectedPlat}`,
         });
       }
     } catch (error: any) {
@@ -487,14 +485,11 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const cleanUrl = formData.channelUrl.trim().toLowerCase();
-    const isYouTube = cleanUrl.includes('youtube.com') || cleanUrl.includes('youtu.be');
-
-    if (!isYouTube) {
+    if (!detectPlatform(formData.channelUrl)) {
       toast({
         variant: "destructive",
         title: "Invalid URL",
-        description: "Invalid URL. Currently, only YouTube URLs are supported.",
+        description: "Please enter a valid YouTube, TikTok, Instagram, Facebook, Twitter/X, or Telegram link.",
       });
       return;
     }
@@ -718,9 +713,8 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
           </div>
 
           <div>
-            <label className="block text-white font-medium mb-2">
-              YouTube Channel URL <span className="text-red-400">*</span>
-              <span className="text-sm text-xsm-yellow ml-2">(Only YouTube URLs supported)</span>
+            <label className="block text-slate-900 dark:text-white font-medium mb-2">
+              Channel / Account URL <span className="text-red-500">*</span>
             </label>
             <div className="flex gap-3">
               <input
@@ -1349,7 +1343,7 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`xsm-button flex items-center gap-2 flex-1 ${
+              className={`xsm-button flex items-center justify-center gap-2 flex-1 !text-black font-bold ${
                 isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
               }`}
             >

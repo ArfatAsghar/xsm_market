@@ -267,7 +267,7 @@ class AdController {
                 Response::error('Please provide a valid channel URL', 400);
             }
             
-            if (isset($updateData['platform']) && !in_array($updateData['platform'], ['facebook', 'instagram', 'twitter', 'tiktok', 'youtube'])) {
+            if (isset($updateData['platform']) && !in_array($updateData['platform'], ['facebook', 'instagram', 'twitter', 'tiktok', 'youtube', 'telegram'])) {
                 Response::error('Invalid platform', 400);
             }
             
@@ -275,8 +275,8 @@ class AdController {
                 Response::error('Minimum price should be $5', 400);
             }
             
-            if (isset($updateData['subscribers']) && intval($updateData['subscribers']) < 100) {
-                Response::error('Minimum subscribers should be 100', 400);
+            if (isset($updateData['subscribers']) && intval($updateData['subscribers']) < 1) {
+                Response::error('Minimum subscribers should be 1', 400);
             }
             
             if (empty($updateData)) {

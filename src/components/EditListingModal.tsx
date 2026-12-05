@@ -514,11 +514,11 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
 
     const subscribers = formData.subscribers ? parseInt(formData.subscribers, 10) : 0;
 
-    if (subscribers < 100) {
+    if (subscribers < 1) {
       toast({
         variant: "destructive",
         title: "Invalid Subscribers",
-        description: "Minimum subscribers should be 100.",
+        description: "Minimum subscribers should be 1.",
       });
       return;
     }
@@ -686,29 +686,18 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
               <h4 className="text-xs font-bold text-xsm-yellow uppercase tracking-wider">
                 Social Media Platform Availability
               </h4>
-              <span className="text-[11px] text-xsm-light-gray">Currently supporting YouTube</span>
+              <span className="text-[11px] text-emerald-500 font-semibold">All platforms supported</span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 text-xs">
-              <div className="flex items-center gap-2 bg-green-950/70 text-green-400 border border-green-700/60 px-2.5 py-1.5 rounded-lg font-semibold">
-                <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-                <span>YouTube — Available</span>
-              </div>
-              <div className="flex items-center gap-2 bg-xsm-dark-gray text-gray-400 border border-gray-700/40 px-2.5 py-1.5 rounded-lg font-medium opacity-75">
-                <span className="w-2 h-2 rounded-full bg-amber-500/60"></span>
-                <span>Instagram — Coming Soon</span>
-              </div>
-              <div className="flex items-center gap-2 bg-xsm-dark-gray text-gray-400 border border-gray-700/40 px-2.5 py-1.5 rounded-lg font-medium opacity-75">
-                <span className="w-2 h-2 rounded-full bg-amber-500/60"></span>
-                <span>TikTok — Coming Soon</span>
-              </div>
-              <div className="flex items-center gap-2 bg-xsm-dark-gray text-gray-400 border border-gray-700/40 px-2.5 py-1.5 rounded-lg font-medium opacity-75">
-                <span className="w-2 h-2 rounded-full bg-amber-500/60"></span>
-                <span>Facebook — Coming Soon</span>
-              </div>
-              <div className="flex items-center gap-2 bg-xsm-dark-gray text-gray-400 border border-gray-700/40 px-2.5 py-1.5 rounded-lg font-medium opacity-75">
-                <span className="w-2 h-2 rounded-full bg-amber-500/60"></span>
-                <span>Twitter/X — Coming Soon</span>
-              </div>
+              {['YouTube', 'Instagram', 'TikTok', 'Facebook', 'Twitter/X'].map((plat) => (
+                <div
+                  key={plat}
+                  className="flex items-center gap-2 bg-green-950/70 text-green-400 border border-green-700/60 px-2.5 py-1.5 rounded-lg font-semibold"
+                >
+                  <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                  <span>{plat} — Available</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -723,7 +712,7 @@ const EditListingModal: React.FC<EditListingModalProps> = ({ ad, isOpen, onClose
                 value={formData.channelUrl}
                 onChange={handleInputChange}
                 className="xsm-input flex-1"
-                placeholder="Paste your YouTube channel URL (e.g., https://www.youtube.com/@channel)"
+                placeholder="Paste your channel or account URL (YouTube, TikTok, Instagram, Facebook, Twitter/X)"
                 required
               />
               <button

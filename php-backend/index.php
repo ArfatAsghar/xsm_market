@@ -540,6 +540,12 @@ function handleUserRoutes($controller, $path, $method) {
         case $path === '/user/buy-vip' && $method === 'POST':
             $controller->buyVip();
             break;
+        case $path === '/user/vip-crypto-payment' && $method === 'POST':
+            $controller->createVipCryptoPayment();
+            break;
+        case preg_match('/^\/user\/vip-payment-status\/([^\/]+)$/', $path, $matches) && $method === 'GET':
+            $controller->getVipPaymentStatus($matches[1]);
+            break;
         case $path === '/user/buyer-stats' && $method === 'GET':
             $controller->getBuyerStats();
             break;

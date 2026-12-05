@@ -1611,8 +1611,7 @@ public function getUserByUsername($username) {
                 'pay_currency' => $payCurrency,
                 'order_id' => $orderId,
                 'order_description' => "XSM Market VIP Membership ({$months} Month" . ($months > 1 ? 's' : '') . ")",
-                'customer_email' => $user['email'] ?? null,
-                'case' => 'success'
+                'customer_email' => $user['email'] ?? null
             ];
 
             $paymentResponse = $nowPayments->createPayment($paymentData);

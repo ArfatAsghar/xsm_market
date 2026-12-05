@@ -10,13 +10,13 @@ class NOWPaymentsAPI {
         $this->environment = $_ENV['NOW_PAYMENTS_ENVIRONMENT'] ?? 'sandbox';
         
         if ($this->environment === 'production') {
-            $this->apiKey = $_ENV['NOW_PAYMENTS_API_KEY_PRODUCTION'];
-            $this->apiUrl = $_ENV['NOW_PAYMENTS_API_URL_PRODUCTION'];
-            $this->ipnSecret = $_ENV['NOW_PAYMENTS_IPN_SECRET_PRODUCTION'];
+            $this->apiKey = $_ENV['NOW_PAYMENTS_API_KEY_PRODUCTION'] ?? getenv('NOW_PAYMENTS_API_KEY_PRODUCTION') ?: '';
+            $this->apiUrl = $_ENV['NOW_PAYMENTS_API_URL_PRODUCTION'] ?? getenv('NOW_PAYMENTS_API_URL_PRODUCTION') ?: 'https://api.nowpayments.io/v1';
+            $this->ipnSecret = $_ENV['NOW_PAYMENTS_IPN_SECRET_PRODUCTION'] ?? getenv('NOW_PAYMENTS_IPN_SECRET_PRODUCTION') ?: '';
         } else {
-            $this->apiKey = $_ENV['NOW_PAYMENTS_API_KEY_SANDBOX'];
-            $this->apiUrl = $_ENV['NOW_PAYMENTS_API_URL_SANDBOX'];
-            $this->ipnSecret = $_ENV['NOW_PAYMENTS_IPN_SECRET_SANDBOX'];
+            $this->apiKey = $_ENV['NOW_PAYMENTS_API_KEY_SANDBOX'] ?? getenv('NOW_PAYMENTS_API_KEY_SANDBOX') ?: '';
+            $this->apiUrl = $_ENV['NOW_PAYMENTS_API_URL_SANDBOX'] ?? getenv('NOW_PAYMENTS_API_URL_SANDBOX') ?: 'https://api-sandbox.nowpayments.io/v1';
+            $this->ipnSecret = $_ENV['NOW_PAYMENTS_IPN_SECRET_SANDBOX'] ?? getenv('NOW_PAYMENTS_IPN_SECRET_SANDBOX') ?: '';
         }
     }
 
@@ -65,6 +65,10 @@ class NOWPaymentsAPI {
         return $this->makeRequest('/currencies');
     }
 
+    public function getSupportedCurrencies() {
+        return $this->getAvailableCurrencies();
+    }
+
     public function getEstimatedPrice($fromCurrency, $toCurrency, $amount) {
         $endpoint = "/estimate?amount={$amount}&currency_from={$fromCurrency}&currency_to={$toCurrency}";
         return $this->makeRequest($endpoint);
@@ -76,12 +80,16 @@ class NOWPaymentsAPI {
     }
 
     public function createPayment($paymentData) {
+        $frontendUrl = $_ENV['FRONTEND_URL'] ?? getenv('FRONTEND_URL') ?: 'https://xsmmarket.com';
+        $webhookUrl = $_ENV['NOW_PAYMENTS_WEBHOOK_URL'] ?? getenv('NOW_PAYMENTS_WEBHOOK_URL') ?: 'https://xsmmarket.com/api/webhooks/nowpayments.php';
         $defaultData = [
-            'case' => 'success',
-            'ipn_callback_url' => $_ENV['NOW_PAYMENTS_WEBHOOK_URL'],
-            'success_url' => $_ENV['FRONTEND_URL'] . '/payment/success',
-            'cancel_url' => $_ENV['FRONTEND_URL'] . '/payment/cancel'
+            'ipn_callback_url' => $webhookUrl,
+            'success_url' => rtrim($frontendUrl, '/') . '/payment/success',
+            'cancel_url' => rtrim($frontendUrl, '/') . '/payment/cancel'
         ];
+        if ($this->environment !== 'production') {
+            $defaultData['case'] = 'success';
+        }
 
         $data = array_merge($defaultData, $paymentData);
         return $this->makeRequest('/payment', 'POST', $data);

@@ -102,7 +102,7 @@ const Home: React.FC<HomeProps> = () => {
     };
 
     fetchUpdates();
-    const interval = setInterval(fetchUpdates, 6000);
+    const interval = setInterval(fetchUpdates, 60000);
 
     let bc: BroadcastChannel | null = null;
     try {

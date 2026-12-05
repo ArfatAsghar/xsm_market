@@ -88,12 +88,24 @@ const AdList: React.FC<AdListProps> = ({
     return Math.max(pullTime, createTime);
   };
 
-  // Fetch all ads once on component mount
+  // Fetch all ads once on component mount (with instant sessionStorage cache fallback)
   useEffect(() => {
+    let usedCache = false;
+    try {
+      const rawCache = sessionStorage.getItem('xsm_ads_cache_v1');
+      if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (parsed && Array.isArray(parsed.ads) && (Date.now() - (parsed.ts || 0)) < 120000) {
+          setAllAds(parsed.ads);
+          setLoading(false);
+          usedCache = true;
+        }
+      }
+    } catch { /* ignore cache errors */ }
+
     const fetchAds = async () => {
       try {
-        console.log('📡 AdList: Fetching ads...');
-        setLoading(true);
+        if (!usedCache) setLoading(true);
         setError(null);
         
         const response = await getAllAds({
@@ -128,8 +140,10 @@ const AdList: React.FC<AdListProps> = ({
             return (Number(b.id) || 0) - (Number(a.id) || 0);
           });
 
-          console.log('📡 AdList: Formatted ads:', formattedAds.length);
           setAllAds(formattedAds);
+          try {
+            sessionStorage.setItem('xsm_ads_cache_v1', JSON.stringify({ ts: Date.now(), ads: formattedAds }));
+          } catch { /* ignore quota errors */ }
         } else {
           console.warn('📡 AdList: No ads in response');
           setAllAds([]);
@@ -421,6 +435,8 @@ const AdList: React.FC<AdListProps> = ({
                   <img 
                     src={getListingImage(ad)}
                     alt={ad.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain bg-black transition-all duration-500 ease-in-out p-1.5"
                     style={{ objectPosition: 'center' }}
                     onError={(e) => {
@@ -531,6 +547,8 @@ const AdList: React.FC<AdListProps> = ({
                     <img
                       src={getImageUrl(ad.seller.profilePicture) || ad.seller.profilePicture}
                       alt={ad.seller.username}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                       onError={(e) => { (e.target as HTMLImageElement).src = '/images/logo.png'; }}
                     />

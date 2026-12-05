@@ -45,11 +45,15 @@ class Database {
                 self::$connection->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
                 self::$connection->exec("SET time_zone = '+00:00'");
                 
-                // Run auto-migrations — wrapped so schema errors never crash the API
-                try {
-                    self::runSchemaUpdates(self::$connection);
-                } catch (Throwable $schemaErr) {
-                    error_log('⚠️ Schema update warning (non-fatal, API continues): ' . $schemaErr->getMessage());
+                // Run auto-migrations once per schema version (lock file avoids 30+ SHOW queries on every request)
+                $schemaLock = rtrim(sys_get_temp_dir(), '/\\') . '/xsm_schema_v3_' . md5((string)self::$host . '_' . (string)self::$dbname) . '.lock';
+                if (!file_exists($schemaLock)) {
+                    try {
+                        self::runSchemaUpdates(self::$connection);
+                        @file_put_contents($schemaLock, (string)time());
+                    } catch (Throwable $schemaErr) {
+                        error_log('⚠️ Schema update warning (non-fatal, API continues): ' . $schemaErr->getMessage());
+                    }
                 }
                 
                 error_log('✅ Database connection established successfully');
@@ -96,6 +100,16 @@ class Database {
     }
 
     private static function runSchemaUpdates($pdo) {
+        // Ensure fast marketplace index on ads(status, createdAt)
+        try {
+            $idx = $pdo->query("SHOW INDEX FROM ads WHERE Key_name = 'idx_ads_status_created'");
+            if ($idx && $idx->rowCount() === 0) {
+                $pdo->exec("CREATE INDEX idx_ads_status_created ON ads (status, createdAt)");
+            }
+        } catch (Throwable $e) {
+            // Non-fatal
+        }
+
         // Each block is independently wrapped — one failure never stops the rest
 
         // ── chats table ──────────────────────────────────────────────────────────

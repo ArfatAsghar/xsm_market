@@ -88,6 +88,14 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
   const [error, setError] = useState<string | null>(null);
   const [newMessage, setNewMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = (smooth = true) => {
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    }
+  };
 
   // Staff Display Name — locked to admin-set displayName (or username fallback)
   const effectiveStaffName = (currentUser as any)?.displayName || (currentUser as any)?.username || 'Staff';
@@ -172,7 +180,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
     try {
       const token = localStorage.getItem('token');
       const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'https://xsmmarket.com/api');
-      const response = await fetch(`${apiUrl}/chat/chats/${chat.id}/messages`, {
+      const response = await fetch(`${apiUrl}/chat/chats/${chat.id}/messages?limit=500`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.ok) {
@@ -188,7 +196,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
           timestamp: m.createdAt
         })) : [];
         setSelectedChat(prev => prev && prev.id === chat.id ? { ...prev, messages: formattedMessages } : prev);
-        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+        setTimeout(() => scrollToBottom(false), 80);
       }
     } catch (err: any) {
       console.error('Failed to load chat messages:', err);
@@ -232,7 +240,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
       ));
 
       setNewMessage('');
-      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+      setTimeout(() => scrollToBottom(true), 80);
     } catch (err: any) {
       showNotice('Send Failed', err.message || 'Failed to send message', 'error');
     } finally {
@@ -357,7 +365,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
       setChats(prev => prev.map(chat =>
         chat.id === selectedChat.id ? { ...chat, messages: [...chat.messages, formattedMsg], lastMessage: content } : chat
       ));
-      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+      setTimeout(() => scrollToBottom(true), 80);
     } catch (err: any) {
       showNotice('Error', 'Failed to send template message: ' + err.message, 'error');
     } finally {
@@ -404,7 +412,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
 
   return (
     <>
-      <div className="flex flex-col h-auto min-h-[680px]">
+      <div className="flex flex-col h-[calc(100vh-190px)] min-h-[600px] max-h-[840px]">
         {/* Control Panel Header */}
         <div className="bg-xsm-dark-gray rounded-xl border border-xsm-medium-gray p-4 mb-4 flex-shrink-0">
           <div className="flex flex-wrap gap-4 items-center justify-between">
@@ -592,8 +600,11 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
               {/* Messages + Saved Replies Split */}
               <div className="flex-1 flex gap-0 overflow-hidden min-h-0">
                 {/* Messages Column */}
-                <div className="flex-1 flex flex-col min-h-0 p-4" style={{ background: 'var(--xsm-dark-gray)' }}>
-                  <div className="flex-1 space-y-3 overflow-y-auto pr-2 mb-4 h-[420px] min-h-[350px]">
+                <div className="flex-1 flex flex-col min-h-0 overflow-hidden" style={{ background: 'var(--xsm-dark-gray)' }}>
+                  <div
+                    ref={messagesContainerRef}
+                    className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3"
+                  >
                     {(selectedChat.messages || []).map((message) => {
                       // Determine sender name — always use real username, never artificial labels
                       const senderName = message.sender || 'User';
@@ -642,7 +653,7 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
                                 )}
                               </div>
                             </div>
-                            <p className="text-sm font-medium leading-relaxed" style={{ color: 'var(--xsm-text)' }}>{message.content}</p>
+                            <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap break-words" style={{ color: 'var(--xsm-text)' }}>{message.content}</p>
                           </div>
                         </div>
                       );
@@ -656,14 +667,14 @@ const ReviewChats: React.FC<ReviewChatsProps> = ({ initialChatId }) => {
 
                   {/* Message Input Section or Viewer Mode Banner */}
                   {isCurrentUserViewer ? (
-                    <div className="border-t border-xsm-medium-gray pt-3 flex-shrink-0">
+                    <div className="border-t border-xsm-medium-gray pt-3 mx-4 mb-4 flex-shrink-0">
                       <div className="flex items-center justify-center gap-2 bg-amber-950/20 border border-amber-500/40 text-amber-300 p-3 rounded-lg text-sm font-semibold">
                         <Lock className="w-4 h-4 text-amber-400" />
                         <span>Viewer Mode (Read-Only) — Replying is restricted for Viewer role accounts.</span>
                       </div>
                     </div>
                   ) : (
-                    <div className="border-t border-xsm-medium-gray pt-3 flex-shrink-0 bg-xsm-black/40 p-3 rounded-lg border border-xsm-medium-gray/60">
+                    <div className="border-t border-xsm-medium-gray pt-3 mx-4 mb-4 flex-shrink-0 bg-xsm-black/40 p-3 rounded-lg border border-xsm-medium-gray/60">
                       {/* Send-As Header with Editable Display Name & Mode Toggle */}
                       <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
                         <div className="flex items-center gap-3 text-xs">

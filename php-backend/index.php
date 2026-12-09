@@ -223,10 +223,6 @@ try {
     elseif ($path === '/health') {
         Response::success(['status' => 'ok']);
     }
-    // Test NOWPayments integration
-    elseif ($path === '/test-nowpayments') {
-        handleTestNOWPayments();
-    }
     // Contact routes
     elseif (strpos($path, '/contact') === 0) {
         handleContactRoutes($path, $method);
@@ -234,27 +230,6 @@ try {
     // Social media routes
     elseif (strpos($path, '/social-media') === 0) {
         handleSocialMediaRoutes($path, $method);
-    }
-    // Debug routes
-    elseif (strpos($path, '/debug') === 0) {
-        handleDebugRoutes($path, $method);
-    }
-    // Auth debug route
-    elseif ($path === '/auth-debug') {
-        try {
-            $user = AuthMiddleware::authenticate();
-            
-            Response::json([
-                'message' => 'User authenticated successfully',
-                'user' => $user,
-                'isAdmin' => $user['isAdmin'] ?? null,
-                'isAdminType' => gettype($user['isAdmin'] ?? null),
-                'adminEmail' => getenv('ADMIN_EMAIL'),
-                'adminEmailCheck' => getenv('ADMIN_EMAIL') && strtolower($user['email']) === strtolower(getenv('ADMIN_EMAIL'))
-            ]);
-        } catch (Exception $e) {
-            Response::error('Debug failed: ' . $e->getMessage(), 500);
-        }
     }
     // Public extractor settings status check
     elseif ($path === '/extractor-settings' && $method === 'GET') {
@@ -1070,20 +1045,12 @@ function handleSocialMediaRoutes($path, $method) {
     require_once __DIR__ . '/routes/social-media.php';
 }
 
-function handleDebugRoutes($path, $method) {
-    require_once __DIR__ . '/routes/debug.php';
-}
-
 function handleDealsRoutes($path, $method) {
     require_once __DIR__ . '/routes/deals.php';
 }
 
 function handleCryptoPaymentsRoutes($path, $method) {
     require_once __DIR__ . '/api/crypto-payments.php';
-}
-
-function handleTestNOWPayments() {
-    require_once __DIR__ . '/api/test-nowpayments.php';
 }
 
 function handleReferralRoutes($path, $method) {

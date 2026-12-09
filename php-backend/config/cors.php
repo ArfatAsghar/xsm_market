@@ -6,15 +6,16 @@ function setCorsHeaders() {
         'http://localhost:8080',
         'http://127.0.0.1:8080',
         'https://xsmmarket.com',
+        'https://www.xsmmarket.com',
         'http://xsmmarket.com'
     ];
     
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
     
-    if (in_array($origin, $allowedOrigins)) {
+    if (in_array($origin, $allowedOrigins, true)) {
         header("Access-Control-Allow-Origin: $origin");
     } else {
-        header('Access-Control-Allow-Origin: *');
+        header('Access-Control-Allow-Origin: https://xsmmarket.com');
     }
     
     header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');

@@ -1127,130 +1127,14 @@ try {
                 ]);
                 
             } else {
-                // For Stripe payments, implement actual Stripe integration here
-                // For now, simulate successful payment (TODO: implement real Stripe)
-                
-                $pdo->beginTransaction();
-                
-                $stmt = $pdo->prepare("
-                    UPDATE deals 
-                    SET transaction_fee_paid = TRUE, 
-                        transaction_fee_paid_at = NOW(), 
-                        transaction_fee_paid_by = ?,
-                        transaction_fee_payment_method = ?,
-                        deal_status = 'fee_paid',
-                        updated_at = NOW()
-                    WHERE id = ?
-                ");
-                $stmt->execute([$payer_type, $payment_method, $deal_id]);
-            
-                // Add history record
-                $stmt = $pdo->prepare("
-                    INSERT INTO deal_history (deal_id, action_type, action_by, action_description)
-                    VALUES (?, 'fee_paid', ?, ?)
-                ");
-                $action_description = "Transaction fee paid via $payment_method by $payer_type";
-                $stmt->execute([$deal_id, $currentUser['userId'], $action_description]);
-                
-                // Consume reduced escrow fee perk from referral rewards if available
-                try {
-                    require_once __DIR__ . '/../services/ReferralService.php';
-                    ReferralService::useReducedFeeDeal($currentUser['userId']);
-                } catch (Throwable $e) {}
-                
-                // After fee payment, allocate agent email from pool and send to seller via chat
-                try {
-                    $admin_email = $_ENV['admin_email'] ?? 'novaflowa4@gmail.com';
-                    $assigned_email = null;
-
-                    try {
-                        require_once __DIR__ . '/../services/EmailAllocationService.php';
-                        $allocRes = EmailAllocationService::assignEmailToDeal(
-                            $deal_id,
-                            $deal['platform_type'] ?? 'youtube',
-                            $deal['channel_title'] ?? '',
-                            $deal['buyer_id'] ?? 0
-                        );
-                        if (!empty($allocRes['success']) && !empty($allocRes['email']['email_address'])) {
-                            $admin_email = $allocRes['email']['email_address'];
-                            $assigned_email = $admin_email;
-                        }
-                    } catch (Throwable $allocEx) {
-                        error_log('EmailAllocationService error in fee payment: ' . $allocEx->getMessage());
-                    }
-                    
-                    // Find the chat for this deal (based on seller and channel)
-                    $stmt = $pdo->prepare("
-                        SELECT c.id as chat_id FROM chats c
-                        INNER JOIN chat_participants cp1 ON c.id = cp1.chatId
-                        INNER JOIN chat_participants cp2 ON c.id = cp2.chatId
-                        WHERE c.type = 'ad_inquiry'
-                        AND cp1.userId = ? AND cp1.isActive = 1
-                        AND cp2.userId = ? AND cp2.isActive = 1
-                        AND cp1.chatId = cp2.chatId
-                        LIMIT 1
-                    ");
-                    $stmt->execute([$deal['buyer_id'], $deal['seller_id']]);
-                    $chat = $stmt->fetch(PDO::FETCH_ASSOC);
-                    
-                    if ($chat) {
-                        // Send automatic message with agent email
-                        $message_content = "🎉 Great news! The transaction fee has been paid and your deal is now proceeding to the next step.\n\n📧 **Agent Email for Account Rights**: {$admin_email}\n\nPlease add this email as a manager/collaborator to your account so our agent can verify everything and facilitate the secure transfer. Once you've given rights to this email, please confirm below.\n\n⚠️ **Important**: Only give manager/collaborator access, NOT ownership. Our agent will handle the ownership transfer securely.";
-                        
-                        // Insert system message
-                        $stmt = $pdo->prepare("
-                            INSERT INTO messages (chatId, senderId, content, messageType, isRead, createdAt, updatedAt)
-                            VALUES (?, ?, ?, 'system', 0, NOW(), NOW())
-                        ");
-                        $stmt->execute([$chat['chat_id'], getSystemUserId($pdo), $message_content]);
-                        
-                        // Update chat last message
-                        $stmt = $pdo->prepare("
-                            UPDATE chats SET lastMessage = ?, lastMessageTime = NOW(), updatedAt = NOW()
-                            WHERE id = ?
-                        ");
-                        $stmt->execute(['System: Agent email provided for account access', $chat['chat_id']]);
-                    }
-                    
-                    // Update deal with agent email sent status and assigned_email
-                    $stmt = $pdo->prepare("
-                        UPDATE deals 
-                        SET agent_email_sent = TRUE,
-                            agent_email_sent_at = NOW(),
-                            assigned_email = COALESCE(?, assigned_email, ?),
-                            deal_status = 'agent_access_pending',
-                            updated_at = NOW()
-                        WHERE id = ?
-                    ");
-                    $stmt->execute([$assigned_email, $admin_email, $deal_id]);
-                    
-                    // Add history record for agent email sent
-                    $stmt = $pdo->prepare("
-                        INSERT INTO deal_history (deal_id, action_type, action_by, action_description)
-                        VALUES (?, 'agent_email_sent', 1, ?)
-                    ");
-                    $action_desc = "Agent email ({$admin_email}) sent to seller via chat";
-                    $stmt->execute([$deal_id, $action_desc]);
-                    
-                } catch (Exception $e) {
-                    error_log('Error sending agent email: ' . $e->getMessage());
-                    // Don't fail the payment if agent email fails
-                }
-                
-                $pdo->commit();
-                
-                triggerDealNotificationAndEmail($deal_id, 'agent_access_pending');
-                
-                http_response_code(200);
+                // Stripe payments are disabled; do not simulate payment success
+                http_response_code(400);
                 echo json_encode([
-                    'success' => true, 
-                    'message' => 'Transaction fee paid successfully. Agent email has been sent to the seller.',
-                    'deal_status' => 'agent_access_pending',
-                    'payment_method' => $payment_method,
-                    'paid_by' => $payer_type,
-                    'agent_email_sent' => true
+                    'success' => false,
+                    'message' => 'Stripe payments are currently disabled. Please pay via Wallet Balance or Cryptocurrency (NOWPayments).'
                 ]);
-            } // Close the else block for Stripe payments
+                exit;
+            }
             
         } catch (Exception $e) {
             if (isset($pdo) && $pdo->inTransaction()) {

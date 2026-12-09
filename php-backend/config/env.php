@@ -9,9 +9,9 @@ putenv('PHP_ENV=production');
 putenv('SITE_URL=https://xsmmarket.com');
 putenv('FRONTEND_URL=https://xsmmarket.com');
 
-// Keep these from the original config
-putenv('JWT_SECRET=xsm-market-secret-key-2025');
-putenv('JWT_REFRESH_SECRET=xsm-market-refresh-secret-key-2025');
+// Strong production JWT secrets
+putenv('JWT_SECRET=5eaafd1e65b09d53dceb0f2f64fe13757d79e38b4c51bd94d259d9e6e1d8e7eb');
+putenv('JWT_REFRESH_SECRET=75de17976bc0f814bc0cabf6fc51ec411e0d24546b482e819c18dcd92f67fda4');
 putenv('GOOGLE_CLIENT_ID=706026691678-kbn3pqlj9f5t7o8sri6lf5ucgi03btjb.apps.googleusercontent.com');
 putenv('GMAIL_USER=novaflowa4@gmail.com');
 putenv('GMAIL_APP_PASSWORD=otip jnis jpln znno');

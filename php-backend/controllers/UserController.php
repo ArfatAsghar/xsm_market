@@ -1417,6 +1417,37 @@ public function getUserByUsername($username) {
 
             $pdo = Database::getConnection();
 
+            // Verify payment authorization BEFORE granting VIP:
+            // Only Admins/Managers OR users paying 100% with referral credits + coupon can use this endpoint.
+            $isAdminOrManager = !empty($user['isAdmin']) || in_array($user['role'] ?? '', ['admin', 'manager'], true);
+
+            require_once __DIR__ . '/../services/ReferralService.php';
+            $useCoupon = !empty($input['useCoupon']) || !empty($input['use_coupon']);
+            $couponDiscount = 0;
+            if ($useCoupon && ReferralService::getVipCouponCount($user['id']) > 0) {
+                $couponDiscount = 2.00;
+            }
+
+            $netPrice = max(0, $price - $couponDiscount);
+            $requestedCredits = floatval($input['useCredits'] ?? $input['use_credits'] ?? 0);
+            $useCredits = min($netPrice, max(0, $requestedCredits));
+
+            if (!$isAdminOrManager && ($netPrice - $useCredits) > 0.01) {
+                Response::error('Payment required. Please pay via Crypto, Wallet Balance, or full Referral Credits.', 400);
+                return;
+            }
+
+            if (!$isAdminOrManager && $useCredits > 0) {
+                $creditApplied = ReferralService::applyCredit($user['id'], $useCredits, "Applied referral credit towards {$months} month(s) VIP purchase");
+                if (!$creditApplied) {
+                    Response::error('Insufficient referral credit balance', 400);
+                    return;
+                }
+            }
+            if (!$isAdminOrManager && $couponDiscount > 0) {
+                ReferralService::useVipCoupon($user['id']);
+            }
+
             // Fetch current vipUntil
             $stmt = $pdo->prepare("SELECT vipUntil FROM users WHERE id = ?");
             $stmt->execute([$user['id']]);
@@ -1435,28 +1466,6 @@ public function getUserByUsername($username) {
             // Update user
             $update = $pdo->prepare("UPDATE users SET vipUntil = ? WHERE id = ?");
             $update->execute([$newVipUntil, $user['id']]);
-
-            // Check if user is using a VIP coupon ($2.00 value)
-            require_once __DIR__ . '/../services/ReferralService.php';
-            $useCoupon = !empty($input['useCoupon']) || !empty($input['use_coupon']);
-            $couponDiscount = 0;
-            if ($useCoupon) {
-                if (ReferralService::useVipCoupon($user['id'])) {
-                    $couponDiscount = 2.00;
-                }
-            }
-
-            // Check if user is using referral credits
-            $netPrice = max(0, $price - $couponDiscount);
-            $requestedCredits = floatval($input['useCredits'] ?? $input['use_credits'] ?? 0);
-            $useCredits = min($netPrice, max(0, $requestedCredits));
-            if ($useCredits > 0) {
-                $creditApplied = ReferralService::applyCredit($user['id'], $useCredits, "Applied referral credit towards {$months} month(s) VIP purchase");
-                if (!$creditApplied) {
-                    Response::error('Insufficient referral credit balance', 400);
-                    return;
-                }
-            }
 
             // Log purchase in vip_purchases
             try {

@@ -10,7 +10,9 @@ set_exception_handler(function($e) {
 });
 
 header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
+$_corsOrigin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$_allowedCors = ['https://xsmmarket.com', 'https://www.xsmmarket.com', 'http://localhost:5173', 'http://localhost:8080', 'http://127.0.0.1:8080'];
+header('Access-Control-Allow-Origin: ' . (in_array($_corsOrigin, $_allowedCors, true) ? $_corsOrigin : 'https://xsmmarket.com'));
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization');
 header('Access-Control-Allow-Credentials: true');

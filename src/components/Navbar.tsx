@@ -412,6 +412,14 @@ const Navbar: React.FC = () => {
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
+                      onClick={() => navigateTo('/wallet')}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 focus:bg-emerald-500/10 focus:text-emerald-300 transition-colors font-medium"
+                    >
+                      <FaCrown className="text-emerald-400 text-sm flex-shrink-0" />
+                      <span className="text-sm">Wallet &amp; Top Up</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
                       onClick={() => navigateTo('/my-deals')}
                       className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-gray-300 hover:text-white hover:bg-white/[0.05] focus:bg-white/[0.05] focus:text-white transition-colors"
                     >
@@ -638,6 +646,9 @@ const Navbar: React.FC = () => {
                   <>
                     <button onClick={() => navigateTo(`/u/${user?.username}`)} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/[0.04] transition-colors">
                       <FaUser className="text-sm text-gray-600" /><span>Profile</span>
+                    </button>
+                    <button onClick={() => navigateTo('/wallet')} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium text-emerald-400 hover:bg-emerald-500/10 transition-colors">
+                      <FaCrown className="text-sm" /><span>Wallet &amp; Top Up</span>
                     </button>
                     <button onClick={() => navigateTo('/my-deals')} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/[0.04] transition-colors">
                       <FaFileAlt className="text-sm text-gray-600" /><span>My Deals</span>

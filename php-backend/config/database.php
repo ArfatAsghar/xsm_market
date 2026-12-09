@@ -46,7 +46,7 @@ class Database {
                 self::$connection->exec("SET time_zone = '+00:00'");
                 
                 // Run auto-migrations once per schema version (lock file avoids 30+ SHOW queries on every request)
-                $schemaLock = rtrim(sys_get_temp_dir(), '/\\') . '/xsm_schema_v3_' . md5((string)self::$host . '_' . (string)self::$dbname) . '.lock';
+                $schemaLock = rtrim(sys_get_temp_dir(), '/\\') . '/xsm_schema_v4_' . md5((string)self::$host . '_' . (string)self::$dbname) . '.lock';
                 if (!file_exists($schemaLock)) {
                     try {
                         self::runSchemaUpdates(self::$connection);
@@ -528,6 +528,49 @@ class Database {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         } catch (Throwable $e) {
             error_log('Telegram schema warning: ' . $e->getMessage());
+        }
+
+        // ── Wallet & Top-Up System tables ─────────────────────────────────────
+        try {
+            if (self::tableExists($pdo, 'users')) {
+                self::addColumnIfMissing($pdo, 'users', 'wallet_balance', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00');
+            }
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `wallet_topups` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `user_id` INT NOT NULL,
+                `amount` DECIMAL(10,2) NOT NULL,
+                `method` VARCHAR(50) NOT NULL DEFAULT 'nowpayments',
+                `payment_id` VARCHAR(120) NULL,
+                `pay_currency` VARCHAR(30) NULL,
+                `pay_amount` VARCHAR(60) NULL,
+                `pay_address` VARCHAR(255) NULL,
+                `network` VARCHAR(50) NULL,
+                `tx_reference` VARCHAR(255) NULL,
+                `status` ENUM('pending','completed','rejected','expired') NOT NULL DEFAULT 'pending',
+                `admin_note` TEXT NULL,
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX `idx_wallet_topups_user` (`user_id`),
+                INDEX `idx_wallet_topups_status` (`status`),
+                INDEX `idx_wallet_topups_payment` (`payment_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+            $pdo->exec("CREATE TABLE IF NOT EXISTS `wallet_transactions` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `user_id` INT NOT NULL,
+                `type` VARCHAR(40) NOT NULL,
+                `direction` ENUM('credit','debit') NOT NULL,
+                `amount` DECIMAL(10,2) NOT NULL,
+                `balance_before` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                `balance_after` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                `reference_id` VARCHAR(120) NULL,
+                `description` VARCHAR(255) NOT NULL,
+                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_wallet_tx_user` (`user_id`),
+                INDEX `idx_wallet_tx_created` (`created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } catch (Throwable $e) {
+            error_log('Wallet schema warning: ' . $e->getMessage());
         }
     }
 

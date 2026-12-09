@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getUserAds, getUserAdsAlternative, deleteAd, togglePinAd, pullUpAd } from '../services/ads';
+import { getWalletOverview, pullUpWithWallet, buyPinWithWallet } from '../services/wallet';
 import { useAuth } from '../context/useAuth';
 import { useNotifications } from '../context/NotificationContext';
 import { Star, Eye, Trash2, Edit, AlertCircle, Zap, Pin, DollarSign, CheckCircle, XCircle, Clock, Crown } from 'lucide-react';
@@ -100,6 +101,14 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
   const [selectedAdForPull, setSelectedAdForPull] = useState<UserAd | null>(null);
   const [showPinModal, setShowPinModal] = useState(false);
   const [selectedAdForPin, setSelectedAdForPin] = useState<UserAd | null>(null);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [walletBusy, setWalletBusy] = useState(false);
+
+  const refreshWalletBalance = () => {
+    getWalletOverview()
+      .then((res) => setWalletBalance(Number(res.balance) || 0))
+      .catch(() => {});
+  };
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedAdForDelete, setSelectedAdForDelete] = useState<UserAd | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null); // for smooth removal animation
@@ -311,6 +320,7 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
       }
     } else {
       setSelectedAdForPull(ad);
+      refreshWalletBalance();
       setShowPullModal(true);
     }
   };
@@ -339,6 +349,7 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
     
     // Set the selected ad and show modal
     setSelectedAdForPin(ad);
+    refreshWalletBalance();
     setShowPinModal(true);
   };
 
@@ -866,12 +877,42 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
                 >
                   Close
                 </button>
-                {pullCooldowns[selectedAdForPull.id]?.canPull && (
+                {pullCooldowns[selectedAdForPull.id]?.canPull ? (
                   <button
                     onClick={confirmPullUp}
-                    className="flex-1 px-4 py-2 bg-xsm-yellow text-xsm-black font-semibold rounded-lg hover:bg-yellow-400 transition-colors"
+                    className="flex-1 px-4 py-2 bg-xsm-yellow text-xsm-black font-semibold rounded-lg hover:bg-yellow-400 transition-colors cursor-pointer"
                   >
                     Pull Up
+                  </button>
+                ) : (
+                  <button
+                    onClick={async () => {
+                      if (walletBalance < 2) {
+                        window.location.href = '/wallet';
+                        return;
+                      }
+                      try {
+                        setWalletBusy(true);
+                        const res = await pullUpWithWallet(selectedAdForPull.id);
+                        setWalletBalance(res.balance);
+                        setAds(prevAds => prevAds.map(item => item.id === selectedAdForPull.id ? { ...item, lastPulledAt: res.lastPulledAt } : item));
+                        showSuccess('Instant Pull Up! 🚀', res.message || 'Listing bumped to top using $2.00 wallet balance.');
+                        setShowPullModal(false);
+                        setSelectedAdForPull(null);
+                      } catch (err: any) {
+                        showError('Pull Up Failed', err.message || 'Insufficient wallet balance');
+                      } finally {
+                        setWalletBusy(false);
+                      }
+                    }}
+                    disabled={walletBusy}
+                    className="flex-1 px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-500 transition-colors cursor-pointer disabled:opacity-50 text-xs"
+                  >
+                    {walletBusy
+                      ? 'Bumping...'
+                      : walletBalance >= 2
+                      ? `Instant Pull Up — $2.00 (Bal: $${walletBalance.toFixed(2)})`
+                      : `Top Up Wallet ($${walletBalance.toFixed(2)} / $2.00)`}
                   </button>
                 )}
               </div>
@@ -923,10 +964,46 @@ const UserAdList: React.FC<UserAdListProps> = ({ onEditAd }) => {
                 </button>
                 <button
                   onClick={confirmPin}
-                  className="flex-1 px-4 py-2 bg-xsm-yellow text-xsm-black font-semibold rounded-lg hover:bg-yellow-400 transition-colors"
+                  className="flex-1 px-4 py-2 bg-xsm-yellow text-xsm-black font-semibold rounded-lg hover:bg-yellow-400 transition-colors cursor-pointer"
                 >
-                  {selectedAdForPin.pinned ? 'Unpin' : 'Pin'}
+                  {selectedAdForPin.pinned ? 'Unpin' : 'Pin (VIP / Free)'}
                 </button>
+                {!selectedAdForPin.pinned && (
+                  <button
+                    onClick={async () => {
+                      if (walletBalance < 5) {
+                        window.location.href = '/wallet';
+                        return;
+                      }
+                      try {
+                        setWalletBusy(true);
+                        const res = await buyPinWithWallet(selectedAdForPin.id);
+                        setWalletBalance(res.balance);
+                        setAds(prevAds => {
+                          const updated = prevAds.map(ad =>
+                            ad.id === selectedAdForPin.id ? { ...ad, pinned: true, pinnedAt: res.pinnedAt } : ad
+                          );
+                          return updated.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+                        });
+                        showSuccess('Listing Pinned! 📌', res.message || 'Listing pinned for 72h using $5.00 wallet balance.');
+                        setShowPinModal(false);
+                        setSelectedAdForPin(null);
+                      } catch (err: any) {
+                        showError('Pin Failed', err.message || 'Insufficient wallet balance');
+                      } finally {
+                        setWalletBusy(false);
+                      }
+                    }}
+                    disabled={walletBusy}
+                    className="flex-1 px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-500 transition-colors cursor-pointer disabled:opacity-50 text-xs"
+                  >
+                    {walletBusy
+                      ? 'Pinning...'
+                      : walletBalance >= 5
+                      ? `Buy 72h Pin — $5.00`
+                      : `Top Up ($${walletBalance.toFixed(2)} / $5)`}
+                  </button>
+                )}
               </div>
             </div>
           </div>

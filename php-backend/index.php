@@ -70,6 +70,7 @@ require_once __DIR__ . '/controllers/KycController.php';
 require_once __DIR__ . '/services/TelegramService.php';
 require_once __DIR__ . '/helpers/NotificationHelper.php';
 require_once __DIR__ . '/routes/telegram.php';
+require_once __DIR__ . '/routes/wallet.php';
 
 // Error reporting — keep display_errors OFF in production to prevent HTML leaking into JSON
 error_reporting(E_ALL);
@@ -205,6 +206,13 @@ try {
     // Admin Telegram routes
     elseif (strpos($path, '/admin/telegram') === 0) {
         handleAdminTelegramRoutes($path, $method);
+    }
+    // Wallet & Top-Up routes
+    elseif (strpos($path, '/wallet') === 0) {
+        handleWalletRoutes($path, $method);
+    }
+    elseif (strpos($path, '/admin/wallet') === 0) {
+        handleAdminWalletRoutes($path, $method);
     }
     // Admin routes
     elseif (strpos($path, '/admin') === 0) {

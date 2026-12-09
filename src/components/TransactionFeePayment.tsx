@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { X, CreditCard, Bitcoin, Zap, DollarSign, User, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, CreditCard, Bitcoin, Zap, DollarSign, User, AlertCircle, CheckCircle, ShieldAlert, Wallet } from 'lucide-react';
 import CryptoPaymentModal from './CryptoPaymentModal';
 import DealAlertModal, { DealAlertModalProps } from './DealAlertModal';
+import { getWalletOverview, payDealFeeWithWallet } from '@/services/wallet';
 
 // Get API URL from environment variables
 const getApiUrl = () => {
@@ -39,7 +40,7 @@ interface TransactionFeePaymentProps {
   onPaymentComplete: () => void;
 }
 
-type PaymentMethod = 'stripe' | 'crypto';
+type PaymentMethod = 'stripe' | 'crypto' | 'wallet';
 
 const TransactionFeePayment: React.FC<TransactionFeePaymentProps> = ({
   isOpen,
@@ -53,6 +54,15 @@ const TransactionFeePayment: React.FC<TransactionFeePaymentProps> = ({
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [showCryptoModal, setShowCryptoModal] = useState(false);
   const [alertConfig, setAlertConfig] = useState<Omit<DealAlertModalProps, 'onClose'> | null>(null);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+
+  useEffect(() => {
+    if (isOpen) {
+      getWalletOverview()
+        .then((res) => setWalletBalance(Number(res.balance) || 0))
+        .catch(() => {});
+    }
+  }, [isOpen]);
 
   if (!isOpen || !deal) return null;
 
@@ -80,6 +90,13 @@ const TransactionFeePayment: React.FC<TransactionFeePaymentProps> = ({
 
     setIsProcessing(true);
     try {
+      if (selectedPaymentMethod === 'wallet') {
+        await payDealFeeWithWallet(deal.id);
+        onPaymentComplete();
+        onClose();
+        return;
+      }
+
       const token = localStorage.getItem('token');
       const response = await fetch(`${API_URL}/api/deals/${deal.id}/pay-transaction-fee`, {
         method: 'POST',
@@ -220,6 +237,34 @@ const TransactionFeePayment: React.FC<TransactionFeePaymentProps> = ({
               <div>
                 <h3 className="text-base font-bold mb-3" style={{ color: 'var(--xsm-text)' }}>Choose Payment Method</h3>
                 <div className="grid grid-cols-1 gap-3">
+                  {/* Wallet Balance Option */}
+                  <button
+                    onClick={() => handlePaymentMethodSelect('wallet')}
+                    disabled={walletBalance < Number(deal.escrow_fee)}
+                    className="flex items-center justify-between p-4 rounded-xl border transition-all hover:border-emerald-500/50 group text-left disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}
+                  >
+                    <div className="flex items-center space-x-4">
+                      <div className="bg-emerald-500/20 text-emerald-500 p-3 rounded-xl group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                        <Wallet size={24} />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-sm" style={{ color: 'var(--xsm-text)' }}>
+                          Top-Up Wallet Balance (${walletBalance.toFixed(2)})
+                        </h4>
+                        <p className="text-xs" style={{ color: 'var(--xsm-light-gray)' }}>
+                          Instant 1-click payment using your XSM Market wallet
+                        </p>
+                        <p className="text-[11px] font-semibold text-emerald-500">
+                          {walletBalance >= Number(deal.escrow_fee)
+                            ? 'Sufficient balance — instant unlock'
+                            : `Need ${formatCurrency(Number(deal.escrow_fee) - walletBalance)} more (top up in Wallet)`}
+                        </p>
+                      </div>
+                    </div>
+                    <Zap className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-500" size={20} />
+                  </button>
+
                   {/* Crypto Option */}
                   <button
                     onClick={() => handlePaymentMethodSelect('crypto')}

@@ -40,6 +40,7 @@ const BuyerDeals = lazy(() => import('./components/BuyerDeals'));
 const AdDetails = lazy(() => import('./pages/AdDetails'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const ReferralDashboard = lazy(() => import('./pages/ReferralDashboard'));
+const Wallet = lazy(() => import('./pages/Wallet'));
 
 // Inner component that has access to AuthContext
 const AppContent: React.FC = () => {
@@ -187,6 +188,7 @@ const AppContent: React.FC = () => {
             <Route path="/refer-a-friend" element={<ReferralDashboard />} />
             <Route path="/ref/:referralCode" element={<ReferralRedirect />} />
             {/* 404 page */}
+            <Route path="/wallet" element={<Wallet />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/404" element={<NotFound />} />
             {/* Catch-all route for potential usernames - this must be last before the final 404 */}

@@ -173,6 +173,26 @@ try {
         exit();
     }
 
+    // Check if order ID is for Wallet Top-Up (format: topup_{userId}_{topupId}_{timestamp})
+    if (preg_match('/^topup_(\d+)_(\d+)_\d+$/', $orderId, $topupMatches)) {
+        $topupUserId = intval($topupMatches[1]);
+        $topupId     = intval($topupMatches[2]);
+        $pdo = Database::getConnection();
+
+        logWebhook("Processing wallet top-up webhook for user {$topupUserId}, topup #{$topupId}, status {$paymentStatus}");
+
+        if (in_array($paymentStatus, ['confirmed', 'finished'])) {
+            require_once __DIR__ . '/../services/WalletService.php';
+            WalletService::completeCryptoTopup($pdo, $topupId, (string)$paymentId, $webhookData);
+        } elseif (in_array($paymentStatus, ['failed', 'expired'])) {
+            $pdo->prepare("UPDATE wallet_topups SET status = 'expired', updated_at = NOW() WHERE id = ? AND status = 'pending'")
+                ->execute([$topupId]);
+        }
+
+        echo json_encode(['success' => true, 'message' => 'Wallet top-up webhook processed']);
+        exit();
+    }
+
     // Check if order ID is for VIP subscription (format: vip_{userId}_{months}_{timestamp})
     if (preg_match('/^vip_(\d+)_(\d+)_\d+$/', $orderId, $vipMatches)) {
         $vipUserId = intval($vipMatches[1]);

@@ -4,7 +4,7 @@ import {
   Users, ShoppingBag, MessageSquare, FileText,
   Bell, DollarSign, ShieldCheck, Mail, Gift,
   ArrowLeft, ChevronRight, Sparkles, Search, ExternalLink,
-  SlidersHorizontal, CheckCircle, Zap, Send
+  SlidersHorizontal, CheckCircle, Zap, Send, Wallet
 } from 'lucide-react';
 import ManageUsers from '@/components/admin/ManageUsers';
 import ReviewListings from '@/components/admin/ReviewListings';
@@ -16,6 +16,7 @@ import EmailPoolManager from '@/components/admin/EmailPoolManager';
 import AdminReferralManagement from '@/components/admin/AdminReferralManagement';
 import AdminKycManagement from '@/components/admin/AdminKycManagement';
 import AdminExtractorControls from '@/components/admin/AdminExtractorControls';
+import AdminWalletManagement from '@/components/admin/AdminWalletManagement';
 import TelegramConnectCard from '@/components/TelegramConnectCard';
 import { useAuth } from '@/context/useAuth';
 
@@ -82,6 +83,7 @@ const AdminDashboard: React.FC = () => {
       case 'website-updates': return 'Announcements & Updates';
       case 'api-extractors': return 'Platform API Extractor Controls';
       case 'telegram-alerts': return 'Admin Telegram Alerts';
+      case 'wallet-management': return 'Wallet & Top-Up Management';
       default: return viewKey.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
     }
   };
@@ -200,6 +202,16 @@ const AdminDashboard: React.FC = () => {
       icon: Send,
       accent: 'from-sky-500/20 to-sky-600/10 text-sky-600 dark:text-sky-400',
       tag: 'Admin Bot'
+    }] : []),
+    ...(isCurrentUserAdmin ? [{
+      id: 'wallet-management',
+      name: 'Wallets & Top-Ups',
+      desc: 'Approve manual top-ups, view wallet transaction logs, and adjust user balances.',
+      category: 'platform',
+      categoryLabel: 'Finance & Wallets',
+      icon: Wallet,
+      accent: 'from-emerald-500/20 to-emerald-600/10 text-emerald-600 dark:text-emerald-400',
+      tag: 'Top-Up System'
     }] : [])
   ];
 
@@ -235,6 +247,8 @@ const AdminDashboard: React.FC = () => {
         return <AdminExtractorControls />;
       case 'telegram-alerts':
         return <TelegramConnectCard isAdminMode={isCurrentUserAdmin} />;
+      case 'wallet-management':
+        return <AdminWalletManagement />;
       default:
         return (
           <div className="space-y-8">

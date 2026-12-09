@@ -5,6 +5,7 @@ import {
   Copy, Check, ExternalLink, ArrowLeft, ShieldCheck, MessageCircle, RefreshCw
 } from 'lucide-react';
 import { buyVip, createVipCryptoPayment, getVipPaymentStatus, VipCryptoPaymentResponse } from '@/services/auth';
+import { getWalletOverview, buyVipWithWallet } from '@/services/wallet';
 import { useAuth } from '@/context/useAuth';
 import { useToast } from '@/hooks/use-toast';
 
@@ -94,7 +95,9 @@ const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({ isOpen, onC
   const { toast } = useToast();
 
   const [selectedPlan, setSelectedPlan] = useState<1 | 2 | 3>(2);
-  const [paymentMethod, setPaymentMethod] = useState<'crypto' | 'direct' | 'admin' | 'referral_credit'>('crypto');
+  const [paymentMethod, setPaymentMethod] = useState<'crypto' | 'wallet' | 'direct' | 'admin' | 'referral_credit'>('crypto');
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [isWalletPaying, setIsWalletPaying] = useState<boolean>(false);
   const [selectedCrypto, setSelectedCrypto] = useState('usdttrc20');
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [vipCouponsAvailable, setVipCouponsAvailable] = useState<number>(0);
@@ -186,6 +189,35 @@ const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({ isOpen, onC
       }
     }
   }, [isOpen, user]);
+
+  useEffect(() => {
+    if (isOpen && user) {
+      getWalletOverview()
+        .then((res) => setWalletBalance(Number(res.balance) || 0))
+        .catch(() => {});
+    }
+  }, [isOpen, user]);
+
+  const handlePayWithWallet = async () => {
+    try {
+      setIsWalletPaying(true);
+      const res = await buyVipWithWallet(selectedPlan);
+      toast({
+        title: '👑 VIP Membership Activated!',
+        description: res.message || `Activated until ${new Date(res.vipUntil).toLocaleDateString()}`,
+      });
+      onSuccess?.(res.vipUntil);
+      onClose();
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Wallet Payment Failed',
+        description: err.message || 'Insufficient wallet balance',
+      });
+    } finally {
+      setIsWalletPaying(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -576,6 +608,36 @@ const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({ isOpen, onC
                   </div>
 
                   <div
+                    onClick={() => setPaymentMethod('wallet')}
+                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
+                      paymentMethod === 'wallet'
+                        ? 'border-emerald-500 bg-emerald-500/10'
+                        : 'hover:border-emerald-500/30'
+                    }`}
+                    style={{
+                      backgroundColor: paymentMethod === 'wallet' ? undefined : 'var(--xsm-bg)',
+                      borderColor: paymentMethod === 'wallet' ? '#10b981' : 'var(--xsm-medium-gray)'
+                    }}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-500 flex items-center justify-center font-bold text-sm flex-shrink-0 mt-0.5">
+                      $
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold" style={{ color: 'var(--xsm-heading)' }}>
+                          Top-Up Wallet Balance
+                        </span>
+                        <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold px-1.5 py-0.5 rounded">
+                          Balance: ${walletBalance.toFixed(2)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] mt-0.5" style={{ color: 'var(--xsm-light-gray)' }}>
+                        Instant 1-click VIP activation from your XSM Market wallet.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
                     onClick={() => setPaymentMethod('direct')}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex items-start gap-3 ${
                       paymentMethod === 'direct'
@@ -738,6 +800,44 @@ const VipSubscriptionModal: React.FC<VipSubscriptionModalProps> = ({ isOpen, onC
                           </>
                         )}
                       </button>
+                    )}
+
+                    {paymentMethod === 'wallet' && (
+                      <div className="space-y-2">
+                        <button
+                          onClick={handlePayWithWallet}
+                          disabled={isWalletPaying || walletBalance < plan.price}
+                          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl font-bold text-white text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-500/20 cursor-pointer"
+                        >
+                          {isWalletPaying ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Activating VIP…</span>
+                            </>
+                          ) : (
+                            <>
+                              <Crown className="w-4 h-4" />
+                              <span>
+                                {walletBalance >= plan.price
+                                  ? `Pay $${plan.price.toFixed(2)} with Wallet — ${plan.months} Month${plan.months > 1 ? 's' : ''} VIP`
+                                  : `Insufficient Balance ($${walletBalance.toFixed(2)} / $${plan.price.toFixed(2)})`}
+                              </span>
+                            </>
+                          )}
+                        </button>
+                        {walletBalance < plan.price && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              navigate('/wallet');
+                            }}
+                            className="w-full py-2 rounded-xl border border-amber-500/40 text-amber-500 text-xs font-bold hover:bg-amber-500/10 cursor-pointer"
+                          >
+                            + Top Up Wallet Balance
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     {paymentMethod === 'direct' && (

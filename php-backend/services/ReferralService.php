@@ -260,6 +260,23 @@ class ReferralService {
             $referralId
         ]);
 
+        // Also credit the referral bonus into the user's Top-Up Wallet & transaction history
+        try {
+            if (!class_exists('WalletService')) {
+                require_once __DIR__ . '/WalletService.php';
+            }
+            WalletService::credit(
+                $pdo,
+                $referrerId,
+                $creditAmount,
+                'referral_bonus',
+                "Referral bonus: @{$vipUsername} purchased VIP membership",
+                "referral_{$referralId}"
+            );
+        } catch (Throwable $wEx) {
+            error_log('Referral wallet credit error (non-fatal): ' . $wEx->getMessage());
+        }
+
         // 2. Award 1 VIP Coupon ($2.00 value) in user_rewards
         $pdo->prepare("
             INSERT INTO user_rewards (user_id, reward_type, quantity, source_referral_id, source_description, status, created_at)

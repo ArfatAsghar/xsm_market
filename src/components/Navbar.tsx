@@ -4,11 +4,12 @@ import {
   FaStore, FaInbox, FaTag, FaBell, FaUser, FaSignOutAlt,
   FaFileAlt, FaCrown, FaTachometerAlt, FaBars, FaTimes,
   FaChevronDown, FaEnvelope, FaCheck, FaBan, FaCheckCircle,
-  FaSun, FaMoon, FaGift, FaShieldAlt
+  FaSun, FaMoon, FaGift, FaShieldAlt, FaWallet
 } from 'react-icons/fa';
 import { useAuth } from '@/context/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
 import { logout, API_URL } from '@/services/auth';
+import { getWalletOverview } from '@/services/wallet';
 import { isCurrentUserAdmin } from '@/utils/adminConfig';
 import VipSubscriptionModal from './VipSubscriptionModal';
 import AuthWidget from './AuthWidget';
@@ -36,7 +37,29 @@ const Navbar: React.FC = () => {
   const { inAppNotifications, unreadInAppCount, unreadBellCount, markRead, markAllRead } = useNotifications();
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setWalletBalance(null);
+      return;
+    }
+    let mounted = true;
+    const loadBalance = () => {
+      getWalletOverview()
+        .then((res) => {
+          if (mounted) setWalletBalance(Number(res.balance) || 0);
+        })
+        .catch(() => {});
+    };
+    loadBalance();
+    window.addEventListener('xsm_wallet_updated', loadBalance);
+    return () => {
+      mounted = false;
+      window.removeEventListener('xsm_wallet_updated', loadBalance);
+    };
+  }, [isLoggedIn, location.pathname]);
 
   // Helper: format remaining ban duration
   const formatBanDuration = (banExpires: string | null | undefined): string => {
@@ -378,79 +401,95 @@ const Navbar: React.FC = () => {
                         <span className="text-[12.5px] font-bold text-foreground group-hover:text-xsm-yellow transition-colors">
                           {user?.username || 'Account'}
                         </span>
-                        {(user as any)?.isBanned ? (
-                          <span className="text-[10px] text-red-400 flex items-center gap-0.5 font-medium">
-                            <FaBan className="text-[8px]" /> Banned
-                          </span>
-                        ) : (user as any)?.isVip && (
-                          <span className="text-[10px] text-yellow-400 flex items-center gap-0.5 font-medium">
-                            <FaCrown className="text-[8px]" /> VIP
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {(user as any)?.isBanned ? (
+                            <span className="text-[10px] text-red-500 flex items-center gap-0.5 font-medium">
+                              <FaBan className="text-[8px]" /> Banned
+                            </span>
+                          ) : (
+                            <>
+                              {walletBalance !== null && (
+                                <span className="text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                                  ${walletBalance.toFixed(2)}
+                                </span>
+                              )}
+                              {(user as any)?.isVip && (
+                                <span className="text-[10px] text-amber-600 dark:text-yellow-400 flex items-center gap-0.5 font-semibold">
+                                  <FaCrown className="text-[8px]" /> VIP
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
                       <FaChevronDown className="text-muted-foreground text-[10px] group-hover:text-foreground transition-colors" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
-                    className="min-w-[220px] rounded-xl overflow-hidden p-1"
+                    className="min-w-[240px] rounded-2xl overflow-hidden p-1.5 bg-white dark:bg-[#141414] border border-slate-200 dark:border-white/10 shadow-xl"
                     onCloseAutoFocus={(e) => e.preventDefault()}
-                    style={{
-                      background: 'var(--xsm-dark-gray)',
-                      border: '1px solid var(--xsm-border)',
-                      boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-                    }}
                   >
-                    <DropdownMenuLabel className="px-3 py-2 text-[11px] font-bold text-gray-500 uppercase tracking-widest">My Account</DropdownMenuLabel>
+                    <DropdownMenuLabel className="px-3 py-2 flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-gray-400 uppercase tracking-wider">My Account</span>
+                      {walletBalance !== null && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                          ${walletBalance.toFixed(2)}
+                        </span>
+                      )}
+                    </DropdownMenuLabel>
                     
                     <DropdownMenuItem
                       onClick={() => navigateTo(`/u/${user?.username}`)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-gray-300 hover:text-white hover:bg-white/[0.05] focus:bg-white/[0.05] focus:text-white transition-colors"
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] focus:bg-slate-100 dark:focus:bg-white/[0.06] transition-colors"
                     >
-                      <FaUser className="text-gray-500 text-sm flex-shrink-0" />
+                      <FaUser className="text-slate-400 dark:text-gray-400 text-sm flex-shrink-0" />
                       <span className="text-sm font-medium">Profile</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
                       onClick={() => navigateTo('/wallet')}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 focus:bg-emerald-500/10 focus:text-emerald-300 transition-colors font-medium"
+                      className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg cursor-pointer text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 focus:bg-emerald-500/10 transition-colors font-semibold"
                     >
-                      <FaCrown className="text-emerald-400 text-sm flex-shrink-0" />
-                      <span className="text-sm">Wallet &amp; Top Up</span>
+                      <span className="flex items-center gap-3">
+                        <FaWallet className="text-sm flex-shrink-0" />
+                        <span className="text-sm">Wallet &amp; Top Up</span>
+                      </span>
+                      {walletBalance !== null && (
+                        <span className="text-xs font-bold">${walletBalance.toFixed(2)}</span>
+                      )}
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
                       onClick={() => navigateTo('/my-deals')}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-gray-300 hover:text-white hover:bg-white/[0.05] focus:bg-white/[0.05] focus:text-white transition-colors"
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] focus:bg-slate-100 dark:focus:bg-white/[0.06] transition-colors"
                     >
-                      <FaFileAlt className="text-gray-500 text-sm flex-shrink-0" />
+                      <FaFileAlt className="text-slate-400 dark:text-gray-400 text-sm flex-shrink-0" />
                       <span className="text-sm font-medium">My Deals</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
                       onClick={() => navigateTo('/seller-deals')}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-gray-300 hover:text-white hover:bg-white/[0.05] focus:bg-white/[0.05] focus:text-white transition-colors"
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-slate-700 dark:text-gray-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] focus:bg-slate-100 dark:focus:bg-white/[0.06] transition-colors"
                     >
-                      <FaFileAlt className="text-gray-500 text-sm flex-shrink-0" />
+                      <FaFileAlt className="text-slate-400 dark:text-gray-400 text-sm flex-shrink-0" />
                       <span className="text-sm font-medium">Seller Deals</span>
                     </DropdownMenuItem>
 
                     <DropdownMenuItem
                       onClick={() => navigateTo('/referral')}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 focus:bg-amber-500/10 focus:text-amber-300 transition-colors font-medium"
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 focus:bg-amber-500/10 transition-colors font-medium"
                     >
-                      <FaGift className="text-amber-400 text-sm flex-shrink-0" />
+                      <FaGift className="text-sm flex-shrink-0" />
                       <span className="text-sm">Refer a Friend</span>
                     </DropdownMenuItem>
 
-
-
                     {isUserAdmin && (
                       <>
-                        <DropdownMenuSeparator className="my-1" style={{ background: 'var(--xsm-border)' }} />
+                        <DropdownMenuSeparator className="my-1 bg-slate-200 dark:bg-white/10" />
                         <DropdownMenuItem
                           onClick={() => window.open('/admin-dashboard', '_blank', 'noopener,noreferrer')}
-                          className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 focus:bg-blue-500/10 focus:text-blue-300 transition-colors"
+                          className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 focus:bg-blue-500/10 transition-colors"
                         >
                           <FaTachometerAlt className="text-sm flex-shrink-0" />
                           <span className="text-sm font-semibold">Admin Dashboard</span>
@@ -458,22 +497,21 @@ const Navbar: React.FC = () => {
                       </>
                     )}
 
-                    <DropdownMenuSeparator className="my-1" style={{ background: 'var(--xsm-border)' }} />
+                    <DropdownMenuSeparator className="my-1 bg-slate-200 dark:bg-white/10" />
 
                     <DropdownMenuItem
                       onClick={() => setShowVipModal(true)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer font-semibold transition-colors"
-                      style={{ color: '#facc15' }}
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-amber-600 dark:text-yellow-400 hover:bg-amber-500/10 focus:bg-amber-500/10 font-semibold transition-colors"
                     >
-                      <FaCrown className="text-sm flex-shrink-0 opacity-70" />
+                      <FaCrown className="text-sm flex-shrink-0" />
                       <span className="text-sm">VIP Membership</span>
                     </DropdownMenuItem>
 
-                    <DropdownMenuSeparator className="my-1" style={{ background: 'var(--xsm-border)' }} />
+                    <DropdownMenuSeparator className="my-1 bg-slate-200 dark:bg-white/10" />
 
                     <DropdownMenuItem
                       onClick={handleLogout}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-red-400 hover:text-red-300 hover:bg-red-500/10 focus:bg-red-500/10 focus:text-red-300 transition-colors"
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-500/10 focus:bg-red-500/10 transition-colors"
                     >
                       <FaSignOutAlt className="text-sm flex-shrink-0" />
                       <span className="text-sm font-medium">Logout</span>
@@ -647,8 +685,9 @@ const Navbar: React.FC = () => {
                     <button onClick={() => navigateTo(`/u/${user?.username}`)} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/[0.04] transition-colors">
                       <FaUser className="text-sm text-gray-600" /><span>Profile</span>
                     </button>
-                    <button onClick={() => navigateTo('/wallet')} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm font-medium text-emerald-400 hover:bg-emerald-500/10 transition-colors">
-                      <FaCrown className="text-sm" /><span>Wallet &amp; Top Up</span>
+                    <button onClick={() => navigateTo('/wallet')} className="flex items-center justify-between w-full px-4 py-2.5 rounded-xl text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors">
+                      <span className="flex items-center gap-3"><FaWallet className="text-sm" /><span>Wallet &amp; Top Up</span></span>
+                      {walletBalance !== null && <span className="text-xs font-bold">${walletBalance.toFixed(2)}</span>}
                     </button>
                     <button onClick={() => navigateTo('/my-deals')} className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/[0.04] transition-colors">
                       <FaFileAlt className="text-sm text-gray-600" /><span>My Deals</span>

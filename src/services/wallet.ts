@@ -80,6 +80,7 @@ export const pollCryptoTopupStatus = async (topupId: number) => {
   const res = await fetch(`${API_URL}/wallet/topup/${topupId}/status`, { headers: getAuthHeaders() });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || 'Failed to check top-up status');
+  if (data.status === 'completed') window.dispatchEvent(new Event('xsm_wallet_updated'));
   return data as { status: string; balance: number; topup: WalletTopup };
 };
 
@@ -102,6 +103,7 @@ export const buyVipWithWallet = async (months: 1 | 2 | 3) => {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || 'Failed to purchase VIP with wallet');
+  window.dispatchEvent(new Event('xsm_wallet_updated'));
   return data as { message: string; vipUntil: string; isVip: boolean; balance: number };
 };
 
@@ -113,6 +115,7 @@ export const payDealFeeWithWallet = async (dealId: number) => {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || 'Failed to pay deal fee with wallet');
+  window.dispatchEvent(new Event('xsm_wallet_updated'));
   return data as { message: string; balance: number; dealId: number };
 };
 
@@ -124,6 +127,7 @@ export const pullUpWithWallet = async (adId: number) => {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || 'Failed to pull up listing');
+  window.dispatchEvent(new Event('xsm_wallet_updated'));
   return data as { message: string; balance: number; lastPulledAt: string };
 };
 
@@ -135,6 +139,7 @@ export const buyPinWithWallet = async (adId: number) => {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || 'Failed to pin listing');
+  window.dispatchEvent(new Event('xsm_wallet_updated'));
   return data as { message: string; balance: number; pinned: boolean; pinnedAt: string };
 };
 

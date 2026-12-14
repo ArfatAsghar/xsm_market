@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useToast } from "@/components/ui/use-toast";
 import { API_URL, getAuthToken } from '@/services/auth';
+import { getImageUrl } from '@/config/api';
 
 interface KycSubmission {
   id: number;
@@ -88,7 +89,7 @@ const AdminKycManagement: React.FC = () => {
     setLoading(true);
     try {
       const token = getAuthToken();
-      const res = await fetch(`${API_URL}/admin/kyc/all?status=${filterStatus}`, {
+      const res = await fetch(`${API_URL}/admin/kyc/all?status=all`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -122,7 +123,7 @@ const AdminKycManagement: React.FC = () => {
 
   useEffect(() => {
     fetchSubmissions();
-  }, [filterStatus]);
+  }, []);
 
   const handleIdNumberChange = (kycId: number, val: string) => {
     setEditedIdNumbers(prev => ({ ...prev, [kycId]: val }));
@@ -270,6 +271,7 @@ const AdminKycManagement: React.FC = () => {
   };
 
   const filteredSubmissions = submissions.filter(sub => {
+    if (filterStatus !== 'all' && sub.status !== filterStatus) return false;
     const q = searchQuery.toLowerCase();
     const idVal = (editedIdNumbers[sub.id] || sub.id_number || '').toLowerCase();
     return sub.username.toLowerCase().includes(q) ||
@@ -287,15 +289,15 @@ const AdminKycManagement: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-neutral-800 via-neutral-800 to-amber-900/40 border border-neutral-700 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-6 rounded-2xl bg-white dark:bg-gradient-to-r dark:from-neutral-900 dark:via-neutral-900 dark:to-amber-950/40 border border-slate-200 dark:border-neutral-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-yellow-400 text-xs font-bold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-yellow-400 text-xs font-bold mb-2">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Identity & Anti-Fraud Center</span>
           </div>
-          <h2 className="text-2xl font-black text-white tracking-tight">KYC Identity Verification Requests</h2>
-          <p className="text-xs text-gray-300 mt-1">
-            Review applicant documents (CNIC, Driving License, Passport), front & back scans, and live selfie photos.
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">KYC Identity Verification Requests</h2>
+          <p className="text-xs text-slate-600 dark:text-gray-300 mt-1">
+            Review applicant documents (CNIC, Driving License, Passport), front &amp; back scans, and live selfie photos.
             Enforces strict CNIC uniqueness to prevent multi-accounting.
           </p>
         </div>
@@ -303,7 +305,7 @@ const AdminKycManagement: React.FC = () => {
         <button
           onClick={fetchSubmissions}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-700 hover:bg-neutral-600 text-gray-100 text-xs font-bold border border-neutral-600 transition-all cursor-pointer self-start md:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-slate-800 dark:text-gray-100 text-xs font-bold border border-slate-200 dark:border-neutral-700 transition-all cursor-pointer self-start md:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Refresh</span>
@@ -312,7 +314,7 @@ const AdminKycManagement: React.FC = () => {
 
       {/* Filter Tabs & Search */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-neutral-900 border border-neutral-800">
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 shadow-sm">
           {(['pending', 'approved', 'rejected', 'all'] as const).map(tab => (
             <button
               key={tab}
@@ -320,7 +322,7 @@ const AdminKycManagement: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${
                 filterStatus === tab
                   ? 'bg-xsm-yellow text-black shadow-sm'
-                  : 'text-gray-400 hover:text-white'
+                  : 'text-slate-600 dark:text-gray-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {tab} {tab !== 'all' && counts[tab as keyof typeof counts] !== undefined && `(${counts[tab as keyof typeof counts]})`}
@@ -329,28 +331,28 @@ const AdminKycManagement: React.FC = () => {
         </div>
 
         <div className="relative min-w-[260px]">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search by username, email, CNIC..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-xsm-yellow"
+            className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:border-xsm-yellow shadow-sm"
           />
         </div>
       </div>
 
       {/* Submissions List */}
       {loading ? (
-        <div className="p-12 text-center text-gray-400 bg-neutral-900/50 rounded-2xl border border-neutral-800">
+        <div className="p-12 text-center text-slate-500 dark:text-gray-400 bg-white dark:bg-neutral-900/50 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-sm">
           <div className="w-8 h-8 border-2 border-xsm-yellow border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <p className="text-xs font-medium">Loading verification submissions...</p>
         </div>
       ) : filteredSubmissions.length === 0 ? (
-        <div className="p-12 text-center text-gray-400 bg-neutral-900/50 rounded-2xl border border-neutral-800">
-          <CheckCircle className="w-10 h-10 text-gray-600 mx-auto mb-3" />
-          <p className="text-sm font-bold text-gray-300">No KYC submissions found</p>
-          <p className="text-xs text-gray-500 mt-1">There are currently no verification applications matching your filter.</p>
+        <div className="p-12 text-center text-slate-500 dark:text-gray-400 bg-white dark:bg-neutral-900/50 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-sm">
+          <CheckCircle className="w-10 h-10 text-slate-300 dark:text-gray-600 mx-auto mb-3" />
+          <p className="text-sm font-bold text-slate-800 dark:text-gray-200">No KYC submissions found</p>
+          <p className="text-xs text-slate-500 dark:text-gray-500 mt-1">There are currently no verification applications matching your filter.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4">
@@ -359,73 +361,77 @@ const AdminKycManagement: React.FC = () => {
             const isPending = sub.status === 'pending';
             const isApproved = sub.status === 'approved';
             const isRejected = sub.status === 'rejected';
+            const frontImg = getImageUrl(sub.front_image_url || sub.document_url || null);
+            const backImg = getImageUrl(sub.back_image_url || null);
+            const selfieImg = getImageUrl(sub.selfie_image_url || null);
+            const avatarImg = getImageUrl(sub.profilePicture || null);
 
             return (
               <div
                 key={sub.id}
-                className={`p-5 rounded-2xl bg-neutral-900/90 border transition-all ${
+                className={`p-5 rounded-2xl bg-white dark:bg-neutral-900/90 border shadow-sm transition-all ${
                   sub.is_duplicate
-                    ? 'border-red-500/60 bg-red-950/10'
+                    ? 'border-red-500/60 bg-red-50/50 dark:bg-red-950/10'
                     : isPending
-                    ? 'border-neutral-800 hover:border-neutral-700'
+                    ? 'border-slate-200 dark:border-neutral-800 hover:border-amber-400/60 dark:hover:border-neutral-700'
                     : isApproved
                     ? 'border-emerald-500/30'
-                    : 'border-neutral-800/80 opacity-80'
+                    : 'border-slate-200 dark:border-neutral-800/80 opacity-85'
                 }`}
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                   {/* Left: User Profile & Details */}
                   <div className="flex-1 space-y-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-neutral-800 border border-neutral-700 flex items-center justify-center font-bold text-white overflow-hidden flex-shrink-0">
-                        {sub.profilePicture ? (
-                          <img src={sub.profilePicture} alt={sub.username} className="w-full h-full object-cover" />
+                      <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 flex items-center justify-center font-bold text-slate-700 dark:text-white overflow-hidden flex-shrink-0">
+                        {avatarImg ? (
+                          <img src={avatarImg} alt={sub.username} className="w-full h-full object-cover" />
                         ) : (
-                          <User className="w-5 h-5 text-gray-400" />
+                          <User className="w-5 h-5 text-slate-400 dark:text-gray-400" />
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-extrabold text-white">@{sub.username}</h4>
+                          <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">@{sub.username}</h4>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                             isApproved
-                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                               : isPending
-                              ? 'bg-amber-500/20 text-yellow-400 border border-amber-500/30'
-                              : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                              ? 'bg-amber-500/20 text-amber-700 dark:text-yellow-400 border border-amber-500/30'
+                              : 'bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30'
                           }`}>
                             {sub.status}
                           </span>
                         </div>
-                        <p className="text-xs text-gray-400">{sub.email}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">{sub.email}</p>
                       </div>
                     </div>
 
                     {/* Metadata Badges */}
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <div className="px-2.5 py-1 rounded-lg bg-neutral-800/80 border border-neutral-700 text-gray-300">
-                        <span className="text-gray-500 mr-1">Type:</span>
-                        <strong className="text-white uppercase">{sub.document_type}</strong>
+                      <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-neutral-800/80 border border-slate-200 dark:border-neutral-700 text-slate-700 dark:text-gray-300">
+                        <span className="text-slate-500 dark:text-gray-500 mr-1">Type:</span>
+                        <strong className="text-slate-900 dark:text-white uppercase">{sub.document_type}</strong>
                       </div>
                       {sub.referred_by_username && (
-                        <div className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
+                        <div className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px]">
                           Referred by: <strong>@{sub.referred_by_username}</strong>
                         </div>
                       )}
-                      <div className="px-2.5 py-1 rounded-lg bg-neutral-800/80 border border-neutral-700 text-gray-400 text-[11px]">
+                      <div className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-neutral-800/80 border border-slate-200 dark:border-neutral-700 text-slate-500 dark:text-gray-400 text-[11px]">
                         Submitted: {new Date(sub.created_at || sub.submitted_at || '').toLocaleString()}
                       </div>
                     </div>
 
                     {/* CNIC / ID Number Input & Uniqueness Check */}
-                    <div className="p-3 rounded-xl bg-black/40 border border-neutral-800 space-y-2">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-neutral-800 space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-gray-300 flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-xsm-yellow" />
+                        <label className="text-xs font-bold text-slate-700 dark:text-gray-300 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-amber-500 dark:text-xsm-yellow" />
                           <span>CNIC / National ID / Passport Number:</span>
                         </label>
                         {sub.is_duplicate && (
-                          <span className="text-[11px] font-bold text-red-400 flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-red-500 dark:text-red-400 flex items-center gap-1">
                             <AlertTriangle className="w-3.5 h-3.5" />
                             DUPLICATE CNIC DETECTED
                           </span>
@@ -439,7 +445,7 @@ const AdminKycManagement: React.FC = () => {
                           value={currentIdNumber}
                           onChange={(e) => handleIdNumberChange(sub.id, e.target.value)}
                           placeholder="e.g. 35202-1234567-1 or Passport Number"
-                          className="flex-1 px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-700 text-xs font-mono font-bold text-white placeholder-gray-600 focus:outline-none focus:border-xsm-yellow"
+                          className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-600 focus:outline-none focus:border-xsm-yellow"
                         />
                         {sub.is_duplicate && sub.duplicate_user && (
                           <button
@@ -450,7 +456,7 @@ const AdminKycManagement: React.FC = () => {
                               idNumber: currentIdNumber,
                               conflictingUser: sub.duplicate_user!
                             })}
-                            className="px-2.5 py-2 rounded-lg bg-red-500/20 text-red-300 border border-red-500/40 text-xs font-bold hover:bg-red-500/30 transition-all cursor-pointer flex items-center gap-1"
+                            className="px-2.5 py-2 rounded-lg bg-red-500/20 text-red-600 dark:text-red-300 border border-red-500/40 text-xs font-bold hover:bg-red-500/30 transition-all cursor-pointer flex items-center gap-1"
                           >
                             <AlertOctagon className="w-3.5 h-3.5" />
                             <span>View Match</span>
@@ -459,14 +465,14 @@ const AdminKycManagement: React.FC = () => {
                       </div>
 
                       {sub.is_duplicate && sub.duplicate_user && (
-                        <p className="text-[11px] text-red-400 leading-tight">
+                        <p className="text-[11px] text-red-500 dark:text-red-400 leading-tight">
                           ⚠️ This ID is already registered to user <strong>@{sub.duplicate_user.username}</strong> ({sub.duplicate_user.email}). Approving this will be blocked.
                         </p>
                       )}
                     </div>
 
                     {isRejected && sub.rejection_reason && (
-                      <div className="p-3 rounded-xl bg-red-950/20 border border-red-500/30 text-xs text-red-300">
+                      <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-300">
                         <strong>Rejection Reason:</strong> {sub.rejection_reason}
                       </div>
                     )}
@@ -476,62 +482,62 @@ const AdminKycManagement: React.FC = () => {
                   <div className="flex flex-col sm:flex-row items-center gap-3">
                     {/* Front Image */}
                     <div className="flex flex-col items-center">
-                      <span className="text-[11px] font-bold text-gray-400 mb-1">Front Document</span>
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-gray-400 mb-1">Front Document</span>
                       <div
-                        onClick={() => sub.front_image_url && setPreviewImage({ url: sub.front_image_url, title: `Front Document (@${sub.username})` })}
-                        className="w-28 h-24 rounded-xl bg-black/60 border border-neutral-700 overflow-hidden relative group cursor-pointer flex items-center justify-center"
+                        onClick={() => frontImg && setPreviewImage({ url: frontImg, title: `Front Document (@${sub.username})` })}
+                        className="w-28 h-24 rounded-xl bg-slate-100 dark:bg-black/60 border border-slate-200 dark:border-neutral-700 overflow-hidden relative group cursor-pointer flex items-center justify-center"
                       >
-                        {sub.front_image_url ? (
+                        {frontImg ? (
                           <>
-                            <img src={sub.front_image_url} alt="Front" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                            <img src={frontImg} alt="Front" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                               <Eye className="w-5 h-5 text-white" />
                             </div>
                           </>
                         ) : (
-                          <span className="text-[10px] text-gray-500">Not provided</span>
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">Not provided</span>
                         )}
                       </div>
                     </div>
 
                     {/* Back Image */}
                     <div className="flex flex-col items-center">
-                      <span className="text-[11px] font-bold text-gray-400 mb-1">Back Document</span>
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-gray-400 mb-1">Back Document</span>
                       <div
-                        onClick={() => sub.back_image_url && setPreviewImage({ url: sub.back_image_url, title: `Back Document (@${sub.username})` })}
-                        className="w-28 h-24 rounded-xl bg-black/60 border border-neutral-700 overflow-hidden relative group cursor-pointer flex items-center justify-center"
+                        onClick={() => backImg && setPreviewImage({ url: backImg, title: `Back Document (@${sub.username})` })}
+                        className="w-28 h-24 rounded-xl bg-slate-100 dark:bg-black/60 border border-slate-200 dark:border-neutral-700 overflow-hidden relative group cursor-pointer flex items-center justify-center"
                       >
-                        {sub.back_image_url ? (
+                        {backImg ? (
                           <>
-                            <img src={sub.back_image_url} alt="Back" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                            <img src={backImg} alt="Back" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                               <Eye className="w-5 h-5 text-white" />
                             </div>
                           </>
                         ) : (
-                          <span className="text-[10px] text-gray-500">N/A</span>
+                          <span className="text-[10px] text-slate-400 dark:text-gray-500">N/A</span>
                         )}
                       </div>
                     </div>
 
                     {/* Live Selfie Image */}
                     <div className="flex flex-col items-center">
-                      <span className="text-[11px] font-bold text-amber-400 mb-1 flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1">
                         <Camera className="w-3 h-3" /> Live Selfie
                       </span>
                       <div
-                        onClick={() => sub.selfie_image_url && setPreviewImage({ url: sub.selfie_image_url, title: `Live Selfie (@${sub.username})` })}
-                        className="w-28 h-24 rounded-xl bg-black/60 border border-amber-500/40 overflow-hidden relative group cursor-pointer flex items-center justify-center ring-2 ring-amber-500/20"
+                        onClick={() => selfieImg && setPreviewImage({ url: selfieImg, title: `Live Selfie (@${sub.username})` })}
+                        className="w-28 h-24 rounded-xl bg-slate-100 dark:bg-black/60 border border-amber-500/40 overflow-hidden relative group cursor-pointer flex items-center justify-center ring-2 ring-amber-500/20"
                       >
-                        {sub.selfie_image_url ? (
+                        {selfieImg ? (
                           <>
-                            <img src={sub.selfie_image_url} alt="Live Selfie" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
+                            <img src={selfieImg} alt="Live Selfie" className="w-full h-full object-cover group-hover:scale-105 transition-all" />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                               <Eye className="w-5 h-5 text-white" />
                             </div>
                           </>
                         ) : (
-                          <span className="text-[10px] text-red-400">Missing selfie</span>
+                          <span className="text-[10px] text-red-500 dark:text-red-400">Missing selfie</span>
                         )}
                       </div>
                     </div>
@@ -552,7 +558,7 @@ const AdminKycManagement: React.FC = () => {
                       <button
                         onClick={() => handleOpenReject(sub)}
                         disabled={processingId === sub.id}
-                        className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-red-950/40 text-red-400 hover:text-red-300 border border-neutral-700 hover:border-red-500/40 font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-neutral-800 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 border border-red-200 dark:border-neutral-700 hover:border-red-300 dark:hover:border-red-500/40 font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                       >
                         <X className="w-4 h-4" />
                         <span>Reject</span>

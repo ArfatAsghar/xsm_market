@@ -3,21 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { X, Shield, DollarSign, CreditCard, Smartphone, Check, HelpCircle, Crown, CheckCircle2, Clock, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { getBuyerStats } from '@/services/auth';
+import { API_CONFIG } from '@/config/api';
 import { useToast } from '@/components/ui/use-toast';
 
 const minWebsiteAgentFee = 2;
 
-// Get API URL from environment variables
-const getApiUrl = () => {
-  return import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'https://xsmmarket.com/api');
-};
-
-const getBaseUrl = () => {
-  const apiUrl = getApiUrl();
-  return apiUrl.replace('/api', '');
-};
-
-const API_URL = getBaseUrl();
+const API_URL = API_CONFIG.BASE_URL === '/' ? '' : API_CONFIG.BASE_URL;
 
 interface PaymentMethod {
   id: string;

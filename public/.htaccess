@@ -80,9 +80,4 @@ DirectoryIndex index.html index.php
   ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>
 
-# Allow CORS for same-domain / production requests
-<IfModule mod_headers.c>
-  Header always set Access-Control-Allow-Origin "https://xsmmarket.com"
-  Header always set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS, PATCH"
-  Header always set Access-Control-Allow-Headers "Origin, X-Requested-With, Content-Type, Accept, Authorization"
-</IfModule>
+# CORS is handled dynamically per-origin in api/index.php and api/config/cors.php

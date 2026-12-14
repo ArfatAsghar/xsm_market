@@ -112,7 +112,7 @@ function triggerDealNotificationAndEmail($deal_id, $stage) {
                 $emailService->sendDealStageEmail($sellerEmail, $deal['seller_username'] ?? 'Seller', $stage, $txnId, $title, 'seller');
             }
         }
-    } catch (Exception $e) {
+    } catch (Throwable $e) {
         error_log("Failed to trigger deal notification/email for deal $deal_id: " . $e->getMessage());
     }
 }

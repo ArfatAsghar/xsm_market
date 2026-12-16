@@ -5,10 +5,10 @@ require_once __DIR__ . '/../utils/Response.php';
 
 class UserController {
     
-    // Helper function to check if username is available
+    // Helper function to check if username is available (case-insensitive)
     private static function isUsernameAvailable($username, $currentUserId = null) {
         $pdo = Database::getConnection();
-        $sql = "SELECT id FROM users WHERE username = ?";
+        $sql = "SELECT id FROM users WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))";
         $params = [$username];
         
         if ($currentUserId) {
@@ -19,6 +19,92 @@ class UserController {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         return $stmt->rowCount() === 0;
+    }
+
+    // Safely ensure account settings / deletion columns exist on users table
+    public static function ensureAccountSettingsColumns($pdo) {
+        static $checked = false;
+        if ($checked) return;
+        $checked = true;
+
+        $columnsToEnsure = [
+            'usernameChanged' => "ALTER TABLE users ADD COLUMN usernameChanged TINYINT(1) NOT NULL DEFAULT 0",
+            'usernameChangedAt' => "ALTER TABLE users ADD COLUMN usernameChangedAt DATETIME NULL",
+            'lastDisplayNameChange' => "ALTER TABLE users ADD COLUMN lastDisplayNameChange DATETIME NULL",
+            'deletedAt' => "ALTER TABLE users ADD COLUMN deletedAt DATETIME NULL",
+            'scheduledPermanentDeleteAt' => "ALTER TABLE users ADD COLUMN scheduledPermanentDeleteAt DATETIME NULL",
+            'deleteAccountOTP' => "ALTER TABLE users ADD COLUMN deleteAccountOTP VARCHAR(10) NULL",
+            'deleteAccountOTPExpires' => "ALTER TABLE users ADD COLUMN deleteAccountOTPExpires DATETIME NULL"
+        ];
+
+        foreach ($columnsToEnsure as $col => $alterSql) {
+            try {
+                $check = $pdo->prepare("SHOW COLUMNS FROM users LIKE ?");
+                $check->execute([$col]);
+                if (!$check->fetch()) {
+                    $pdo->exec($alterSql);
+                }
+            } catch (Throwable $e) {
+                error_log("Column check/add failed for {$col}: " . $e->getMessage());
+            }
+        }
+    }
+
+    // Permanently delete accounts whose 10-day temporary deletion grace period has expired
+    public static function purgeExpiredDeletedAccounts($pdo) {
+        try {
+            self::ensureAccountSettingsColumns($pdo);
+            $stmt = $pdo->query("SELECT id FROM users WHERE deletedAt IS NOT NULL AND scheduledPermanentDeleteAt IS NOT NULL AND scheduledPermanentDeleteAt <= NOW() LIMIT 20");
+            $expiredIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            foreach ($expiredIds as $uid) {
+                $delStmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
+                $delStmt->execute([(int)$uid]);
+                error_log("Permanently deleted expired user account ID: {$uid}");
+            }
+        } catch (Throwable $e) {
+            error_log('Purge expired deleted accounts error: ' . $e->getMessage());
+        }
+    }
+
+    // Compute 2-month display name change cooldown metadata
+    private static function getDisplayNameCooldownInfo($lastDisplayNameChange) {
+        if (empty($lastDisplayNameChange)) {
+            return [
+                'cooldownActive' => false,
+                'canChangeDisplayName' => true,
+                'daysRemaining' => 0,
+                'nextAllowedDate' => null,
+                'lastDisplayNameChange' => null
+            ];
+        }
+        try {
+            $lastChange = new DateTime($lastDisplayNameChange);
+            $nextAllowed = clone $lastChange;
+            $nextAllowed->add(new DateInterval('P2M'));
+            $now = new DateTime();
+
+            if ($now < $nextAllowed) {
+                $diff = $now->diff($nextAllowed);
+                $daysRemaining = max(1, (int)$diff->days);
+                return [
+                    'cooldownActive' => true,
+                    'canChangeDisplayName' => false,
+                    'daysRemaining' => $daysRemaining,
+                    'nextAllowedDate' => $nextAllowed->format('c'),
+                    'lastDisplayNameChange' => $lastChange->format('c')
+                ];
+            }
+        } catch (Throwable $e) {
+            error_log('Display name cooldown parse error: ' . $e->getMessage());
+        }
+
+        return [
+            'cooldownActive' => false,
+            'canChangeDisplayName' => true,
+            'daysRemaining' => 0,
+            'nextAllowedDate' => null,
+            'lastDisplayNameChange' => $lastDisplayNameChange
+        ];
     }
     
     // Calculate dynamic average response time for a user based on chat reply history
@@ -298,9 +384,12 @@ class UserController {
     public function getProfile() {
         try {
             $user = AuthMiddleware::authenticate();
+            $pdo = Database::getConnection();
+            self::ensureAccountSettingsColumns($pdo);
+            self::purgeExpiredDeletedAccounts($pdo);
             
-            $stmt = Database::getConnection()->prepare("
-                SELECT id, username, displayName, email, profilePicture, description, isEmailVerified, authProvider, role, createdAt, vipUntil, isBanned, banReason, banExpires, bannedAt, kyc_status
+            $stmt = $pdo->prepare("
+                SELECT id, username, fullName, displayName, email, profilePicture, description, isEmailVerified, authProvider, role, createdAt, vipUntil, isBanned, banReason, banExpires, bannedAt, kyc_status, usernameChanged, usernameChangedAt, lastDisplayNameChange
                 FROM users WHERE id = ?
             ");
             $stmt->execute([$user['id']]);
@@ -340,12 +429,14 @@ class UserController {
             }
             
             $sellerMetrics = self::calculateSellerMetrics($userData['id']);
+            $displayNameCooldown = self::getDisplayNameCooldownInfo($userData['lastDisplayNameChange'] ?? null);
 
             Response::json([
                 'user' => [
                     'id' => (int)$userData['id'],
                     'username' => $userData['username'],
-                    'displayName' => $userData['displayName'] ?? null,
+                    'fullName' => $userData['fullName'] ?? ($userData['displayName'] ?? null),
+                    'displayName' => $userData['displayName'] ?? ($userData['fullName'] ?? null),
                     'email' => $userData['email'],
                     'profilePicture' => $userData['profilePicture'],
                     'description' => $userData['description'],
@@ -361,7 +452,11 @@ class UserController {
                     'banReason' => $userData['banReason'] ?? null,
                     'banExpires' => $userData['banExpires'] ?? null,
                     'bannedAt' => $userData['bannedAt'] ?? null,
-                    'kyc_status' => $userData['kyc_status'] ?? 'unverified'
+                    'kyc_status' => $userData['kyc_status'] ?? 'unverified',
+                    'usernameChanged' => (bool)($userData['usernameChanged'] ?? false),
+                    'usernameChangedAt' => $userData['usernameChangedAt'] ?? null,
+                    'lastDisplayNameChange' => $userData['lastDisplayNameChange'] ?? null,
+                    'displayNameCooldown' => $displayNameCooldown
                 ]
             ]);
         } catch (Exception $e) {
@@ -407,9 +502,18 @@ class UserController {
             }
             
             $pdo = Database::getConnection();
+            self::ensureAccountSettingsColumns($pdo);
+
+            $checkStmt = $pdo->prepare("SELECT username, usernameChanged FROM users WHERE id = ?");
+            $checkStmt->execute([$user['id']]);
+            $curr = $checkStmt->fetch(PDO::FETCH_ASSOC);
+            if ($curr && !empty($curr['usernameChanged'])) {
+                Response::error('Username can only be changed once and is now permanent.', 403);
+                return;
+            }
             
-            // Update username
-            $stmt = $pdo->prepare("UPDATE users SET username = ? WHERE id = ?");
+            // Update username and mark as permanent
+            $stmt = $pdo->prepare("UPDATE users SET username = ?, usernameChanged = 1, usernameChangedAt = NOW() WHERE id = ?");
             $stmt->execute([$username, $user['id']]);
             
             // Get updated user data
@@ -507,30 +611,34 @@ class UserController {
             $user = AuthMiddleware::authenticate();
             $input = json_decode(file_get_contents('php://input'), true);
             
-            $username = $input['username'] ?? null;
-            $profilePicture = $input['profilePicture'] ?? null;
-            $description = $input['description'] ?? null;
+            $username = isset($input['username']) ? trim($input['username']) : null;
+            $displayNameInput = $input['displayName'] ?? ($input['fullName'] ?? null);
+            $displayName = $displayNameInput !== null ? trim($displayNameInput) : null;
             
             $updates = [];
             $params = [];
             $changes = [];
             
             $pdo = Database::getConnection();
+            self::ensureAccountSettingsColumns($pdo);
             
             // Get current user data
-            $stmt = $pdo->prepare("SELECT username, profilePicture, description FROM users WHERE id = ?");
+            $stmt = $pdo->prepare("SELECT username, fullName, displayName, usernameChanged, lastDisplayNameChange FROM users WHERE id = ?");
             $stmt->execute([$user['id']]);
             $currentUser = $stmt->fetch(PDO::FETCH_ASSOC);
             
             // Managers cannot change their own username — only admin can assign it
             if ($username !== null && isset($user['role']) && $user['role'] === 'manager') {
-                // Silently ignore username change attempt for managers (just skip it)
                 $username = null;
             }
 
-            // Update username if provided and different
-            if ($username !== null && $username !== $currentUser['username']) {
-                // Validation
+            // Update username if provided and different (allowed ONCE, then permanent)
+            if ($username !== null && $username !== '' && strcasecmp($username, $currentUser['username']) !== 0) {
+                if (!empty($currentUser['usernameChanged'])) {
+                    Response::error('Username can only be changed once and is now permanent.', 403);
+                    return;
+                }
+
                 if (strlen($username) < 3 || strlen($username) > 50) {
                     Response::error('Username must be between 3 and 50 characters', 400);
                     return;
@@ -541,7 +649,6 @@ class UserController {
                     return;
                 }
                 
-                // Check if username is available
                 if (!self::isUsernameAvailable($username, $user['id'])) {
                     Response::error('Username is already taken', 400);
                     return;
@@ -549,21 +656,36 @@ class UserController {
                 
                 $updates[] = "username = ?";
                 $params[] = $username;
+                $updates[] = "usernameChanged = 1";
+                $updates[] = "usernameChangedAt = NOW()";
                 $changes[] = "username: {$currentUser['username']} -> $username";
             }
-            
-            // Update profile picture if provided and different
-            if ($profilePicture !== null && $profilePicture !== $currentUser['profilePicture']) {
-                $updates[] = "profilePicture = ?";
-                $params[] = $profilePicture;
-                $changes[] = 'profile picture updated';
-            }
 
-            // Update description if provided and different
-            if ($description !== null && $description !== $currentUser['description']) {
-                $updates[] = "description = ?";
-                $params[] = $description;
-                $changes[] = 'description updated';
+            // Update Display Name / Full Name if provided and different (allowed once every 2 months)
+            $currentDisplayName = $currentUser['fullName'] ?? ($currentUser['displayName'] ?? '');
+            if ($displayName !== null && $displayName !== $currentDisplayName) {
+                if (strlen($displayName) < 2 || strlen($displayName) > 60) {
+                    Response::error('Display name must be between 2 and 60 characters', 400);
+                    return;
+                }
+
+                $cooldownInfo = self::getDisplayNameCooldownInfo($currentUser['lastDisplayNameChange'] ?? null);
+                if ($cooldownInfo['cooldownActive']) {
+                    $nextDateFormatted = date('Y-m-d', strtotime($cooldownInfo['nextAllowedDate']));
+                    Response::error(
+                        "Display name can only be changed once every 2 months. You can change it again in {$cooldownInfo['daysRemaining']} days (after {$nextDateFormatted}).",
+                        429,
+                        $cooldownInfo
+                    );
+                    return;
+                }
+
+                $updates[] = "fullName = ?";
+                $params[] = $displayName;
+                $updates[] = "displayName = ?";
+                $params[] = $displayName;
+                $updates[] = "lastDisplayNameChange = NOW()";
+                $changes[] = "displayName updated";
             }
             
             // Apply updates if any
@@ -578,20 +700,22 @@ class UserController {
             
             // Get updated user data
             $stmt = $pdo->prepare("
-                SELECT id, username, displayName, email, profilePicture, description, isEmailVerified, authProvider, role, vipUntil, isBanned, banReason, banExpires, bannedAt
+                SELECT id, username, fullName, displayName, email, profilePicture, description, isEmailVerified, authProvider, role, vipUntil, isBanned, banReason, banExpires, bannedAt, usernameChanged, usernameChangedAt, lastDisplayNameChange
                 FROM users WHERE id = ?
             ");
             $stmt->execute([$user['id']]);
             $userData = $stmt->fetch(PDO::FETCH_ASSOC);
             $vipUntil = $userData['vipUntil'] ?? null;
             $isVip = !empty($vipUntil) && strtotime($vipUntil) > time();
+            $displayNameCooldown = self::getDisplayNameCooldownInfo($userData['lastDisplayNameChange'] ?? null);
             
             Response::success([
                 'message' => 'Profile updated successfully',
                 'user' => [
                     'id' => (int)$userData['id'],
                     'username' => $userData['username'],
-                    'displayName' => $userData['displayName'] ?? null,
+                    'fullName' => $userData['fullName'] ?? ($userData['displayName'] ?? null),
+                    'displayName' => $userData['displayName'] ?? ($userData['fullName'] ?? null),
                     'email' => $userData['email'],
                     'profilePicture' => $userData['profilePicture'],
                     'description' => $userData['description'],
@@ -603,7 +727,11 @@ class UserController {
                     'isBanned' => (bool)($userData['isBanned'] ?? false),
                     'banReason' => $userData['banReason'] ?? null,
                     'banExpires' => $userData['banExpires'] ?? null,
-                    'bannedAt' => $userData['bannedAt'] ?? null
+                    'bannedAt' => $userData['bannedAt'] ?? null,
+                    'usernameChanged' => (bool)($userData['usernameChanged'] ?? false),
+                    'usernameChangedAt' => $userData['usernameChangedAt'] ?? null,
+                    'lastDisplayNameChange' => $userData['lastDisplayNameChange'] ?? null,
+                    'displayNameCooldown' => $displayNameCooldown
                 ]
             ]);
         } catch (Exception $e) {
@@ -776,16 +904,16 @@ class UserController {
                 return;
             }
 
-            // Check 15-day cooldown period
+            // Check 14-day cooldown period
             if ($userData['lastEmailChange']) {
                 $lastChange = new DateTime($userData['lastEmailChange']);
                 $now = new DateTime();
                 $daysSinceLastChange = $now->diff($lastChange)->days;
                 
-                if ($daysSinceLastChange < 15) {
-                    $daysRemaining = 15 - $daysSinceLastChange;
+                if ($daysSinceLastChange < 14) {
+                    $daysRemaining = 14 - $daysSinceLastChange;
                     $nextAllowed = clone $lastChange;
-                    $nextAllowed->add(new DateInterval('P15D'));
+                    $nextAllowed->add(new DateInterval('P14D'));
                     
                     Response::error("Email change is on cooldown. You can change your email again in {$daysRemaining} days (after {$nextAllowed->format('Y-m-d H:i:s')})", 429, [
                         'cooldownActive' => true,
@@ -1202,10 +1330,10 @@ class UserController {
             $minutesSinceLastChange = $now->diff($lastChange)->i + ($hoursSinceLastChange * 60);
             $secondsSinceLastChange = $now->diff($lastChange)->s + ($minutesSinceLastChange * 60);
 
-            if ($daysSinceLastChange < 15) {
-                $daysRemaining = 15 - $daysSinceLastChange;
+            if ($daysSinceLastChange < 14) {
+                $daysRemaining = 14 - $daysSinceLastChange;
                 $nextAllowed = clone $lastChange;
-                $nextAllowed->add(new DateInterval('P15D'));
+                $nextAllowed->add(new DateInterval('P14D'));
                 
                 // Calculate precise time remaining
                 $timeRemaining = $now->diff($nextAllowed);
@@ -1306,13 +1434,14 @@ public function getUserByUsername($username) {
 
         $username = urldecode(trim($username));
         $pdo = Database::getConnection();
+        self::ensureAccountSettingsColumns($pdo);
+        self::purgeExpiredDeletedAccounts($pdo);
 
-        // Find user by username.
-        // Do not block seller profile only because local/test account is not email verified.
+        // Find user by username (exclude accounts pending deletion)
         $stmt = $pdo->prepare("
-            SELECT id, username, fullName, profilePicture, description, isEmailVerified, createdAt, vipUntil, lastSeenAt, isOnline, kyc_status
+            SELECT id, username, fullName, displayName, profilePicture, description, isEmailVerified, createdAt, vipUntil, lastSeenAt, isOnline, kyc_status, usernameChanged, lastDisplayNameChange
             FROM users
-            WHERE LOWER(TRIM(username)) = LOWER(TRIM(?))
+            WHERE LOWER(TRIM(username)) = LOWER(TRIM(?)) AND deletedAt IS NULL
             LIMIT 1
         ");
         $stmt->execute([$username]);
@@ -1369,11 +1498,13 @@ public function getUserByUsername($username) {
         $kycStatus = $userData['kyc_status'] ?? 'unverified';
         $isKycVerified = in_array(strtolower($kycStatus), ['approved', 'verified']);
 
+        $displayNameCooldown = self::getDisplayNameCooldownInfo($userData['lastDisplayNameChange'] ?? null);
+
         // Return public information
         $publicUser = [
             'id' => (int)$userData['id'],
             'username' => $userData['username'],
-            'fullName' => $userData['fullName'] ?? null,
+            'fullName' => $userData['fullName'] ?? ($userData['displayName'] ?? null),
             'profilePicture' => $userData['profilePicture'] ?? null,
             'description' => $userData['description'] ?? null,
             'createdAt' => $userData['createdAt'],
@@ -1385,7 +1516,10 @@ public function getUserByUsername($username) {
             'sellerMetrics' => $sellerMetrics,
             'lastSeenAt' => $lastSeenAt,
             'isOnline' => $isOnline,
-            'isKycVerified' => $isKycVerified
+            'isKycVerified' => $isKycVerified,
+            'usernameChanged' => (bool)($userData['usernameChanged'] ?? false),
+            'lastDisplayNameChange' => $userData['lastDisplayNameChange'] ?? null,
+            'displayNameCooldown' => $displayNameCooldown
         ];
 
         Response::json([
@@ -1785,6 +1919,119 @@ public function getUserByUsername($username) {
             ]);
         } catch (Exception $e) {
             error_log('Get buyer stats error: ' . $e->getMessage());
+            Response::error('Server error: ' . $e->getMessage(), 500);
+        }
+    }
+
+    // ── Account Deletion (OTP Verification + 10-Day Temporary Delete -> Permanent) ──
+    public function requestAccountDeletion() {
+        try {
+            $user = AuthMiddleware::authenticate();
+            $pdo = Database::getConnection();
+            self::ensureAccountSettingsColumns($pdo);
+
+            $stmt = $pdo->prepare("SELECT id, username, email, deletedAt FROM users WHERE id = ?");
+            $stmt->execute([$user['id']]);
+            $userData = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$userData) {
+                Response::error('User not found', 404);
+                return;
+            }
+
+            if (!empty($userData['deletedAt'])) {
+                Response::error('This account is already scheduled for deletion.', 400);
+                return;
+            }
+
+            $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $otpExpires = date('Y-m-d H:i:s', strtotime('+15 minutes'));
+
+            $upd = $pdo->prepare("UPDATE users SET deleteAccountOTP = ?, deleteAccountOTPExpires = ? WHERE id = ?");
+            $upd->execute([$otp, $otpExpires, $userData['id']]);
+
+            require_once __DIR__ . '/../utils/EmailService.php';
+            $emailService = new EmailService();
+            $subject = 'XSM Market - Account Deletion Confirmation Code';
+            $htmlBody = "
+                <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #111; color: #fff; padding: 24px; border-radius: 12px; border: 1px solid #333;'>
+                    <h2 style='color: #ef4444; margin-top: 0;'>Account Deletion Request</h2>
+                    <p>Hello <strong>{$userData['username']}</strong>,</p>
+                    <p>We received a request to temporarily delete your XSM Market account. Your account will be deactivated for <strong>10 days</strong>, after which it will be <strong>permanently deleted</strong>.</p>
+                    <div style='background: #1f1f1f; border: 1px solid #ef4444; padding: 16px; border-radius: 8px; text-align: center; margin: 20px 0;'>
+                        <span style='font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #facc15;'>{$otp}</span>
+                    </div>
+                    <p style='color: #aaa; font-size: 13px;'>This verification code expires in 15 minutes. If you did not request this, please ignore this email and change your password immediately.</p>
+                </div>
+            ";
+            $textBody = "Hello {$userData['username']},\n\nYour XSM Market account deletion OTP is: {$otp}\nThis code expires in 15 minutes.\nYour account will be temporarily deleted for 10 days before permanent deletion.\n";
+
+            $emailSent = $emailService->sendEmail($userData['email'], $subject, $htmlBody, $textBody);
+            if (!$emailSent) {
+                Response::error('Failed to send deletion verification OTP email', 500);
+                return;
+            }
+
+            Response::json([
+                'success' => true,
+                'message' => 'Verification OTP sent to your email address.',
+                'email' => $userData['email']
+            ]);
+        } catch (Exception $e) {
+            error_log('Request account deletion error: ' . $e->getMessage());
+            Response::error('Server error: ' . $e->getMessage(), 500);
+        }
+    }
+
+    public function confirmAccountDeletion() {
+        try {
+            $user = AuthMiddleware::authenticate();
+            $input = json_decode(file_get_contents('php://input'), true);
+            $otp = trim($input['otp'] ?? '');
+
+            if (!$otp) {
+                Response::error('Verification OTP is required', 400);
+                return;
+            }
+
+            $pdo = Database::getConnection();
+            self::ensureAccountSettingsColumns($pdo);
+
+            $stmt = $pdo->prepare("
+                SELECT id, username, email, deleteAccountOTP, deleteAccountOTPExpires
+                FROM users
+                WHERE id = ? AND deleteAccountOTP = ? AND deleteAccountOTPExpires > NOW()
+            ");
+            $stmt->execute([$user['id'], $otp]);
+            $userData = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$userData) {
+                Response::error('Invalid or expired verification OTP', 400);
+                return;
+            }
+
+            $deletedAt = date('Y-m-d H:i:s');
+            $permanentDeleteAt = date('Y-m-d H:i:s', strtotime('+10 days'));
+
+            $upd = $pdo->prepare("
+                UPDATE users
+                SET deletedAt = ?,
+                    scheduledPermanentDeleteAt = ?,
+                    deleteAccountOTP = NULL,
+                    deleteAccountOTPExpires = NULL,
+                    isOnline = 0
+                WHERE id = ?
+            ");
+            $upd->execute([$deletedAt, $permanentDeleteAt, $userData['id']]);
+
+            Response::json([
+                'success' => true,
+                'message' => 'Your account has been temporarily deleted for 10 days. After 10 days it will be permanently deleted.',
+                'deletedAt' => $deletedAt,
+                'scheduledPermanentDeleteAt' => $permanentDeleteAt
+            ]);
+        } catch (Exception $e) {
+            error_log('Confirm account deletion error: ' . $e->getMessage());
             Response::error('Server error: ' . $e->getMessage(), 500);
         }
     }

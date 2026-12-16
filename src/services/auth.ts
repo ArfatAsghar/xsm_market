@@ -25,6 +25,16 @@ interface User {
   banReason?: string | null;
   banExpires?: string | null;
   bannedAt?: string | null;
+  usernameChanged?: boolean;
+  usernameChangedAt?: string | null;
+  lastDisplayNameChange?: string | null;
+  displayNameCooldown?: {
+    cooldownActive: boolean;
+    canChangeDisplayName: boolean;
+    daysRemaining?: number;
+    nextAllowedDate?: string | null;
+    lastDisplayNameChange?: string | null;
+  };
 }
 
 export interface ReviewItem {
@@ -1261,5 +1271,36 @@ export const getVipPaymentStatus = async (paymentId: string): Promise<{
   }
 
   return data;
+};
+
+// Check username availability
+export const checkUsernameAvailability = async (username: string): Promise<{ available: boolean; message: string }> => {
+  const response = await authenticatedFetch(`${API_URL}/user/check-username`, {
+    method: 'POST',
+    body: JSON.stringify({ username }),
+  });
+  return handleFetchError(response);
+};
+
+// Request account deletion OTP
+export const requestAccountDeletion = async (): Promise<{ success: boolean; message: string; email: string }> => {
+  const response = await authenticatedFetch(`${API_URL}/user/account/delete-request`, {
+    method: 'POST',
+  });
+  return handleFetchError(response);
+};
+
+// Confirm temporary 10-day account deletion with OTP
+export const confirmAccountDeletion = async (otp: string): Promise<{
+  success: boolean;
+  message: string;
+  deletedAt: string;
+  scheduledPermanentDeleteAt: string;
+}> => {
+  const response = await authenticatedFetch(`${API_URL}/user/account/delete-confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ otp }),
+  });
+  return handleFetchError(response);
 };
 

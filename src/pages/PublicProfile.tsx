@@ -1,12 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Camera, Upload, Lock } from 'lucide-react';
+import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Lock, Mail, KeyRound, Trash2, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
-import { getPublicProfile, updateProfile, API_URL, SellerMetrics, ReviewItem } from '@/services/auth';
+import {
+  getPublicProfile,
+  getProfile,
+  updateProfile,
+  checkUsernameAvailability,
+  requestEmailChange,
+  getEmailChangeCooldownStatus,
+  requestPasswordChange,
+  getPasswordChangeCooldownStatus,
+  requestAccountDeletion,
+  confirmAccountDeletion,
+  logout,
+  EmailChangeCooldownStatus,
+  PasswordChangeCooldownStatus,
+  SellerMetrics,
+  ReviewItem
+} from '@/services/auth';
 import UserAdList from '@/components/UserAdList';
 import PublicAdList from '@/components/PublicAdList';
 import VerificationSection from '@/components/VerificationSection';
+import DualEmailVerificationModal from '@/components/DualEmailVerificationModal';
+import PasswordVerificationModal from '@/components/PasswordVerificationModal';
 
 const DEFAULT_DESCRIPTION = "Welcome to my marketplace profile! I specialize in buying and selling verified social media accounts, YouTube channels, and digital assets with safe and secure escrow transactions.";
 
@@ -26,6 +44,15 @@ interface PublicUser {
   sellerMetrics?: SellerMetrics;
   lastSeenAt?: string | null;
   isOnline?: boolean;
+  usernameChanged?: boolean;
+  lastDisplayNameChange?: string | null;
+  displayNameCooldown?: {
+    cooldownActive: boolean;
+    canChangeDisplayName: boolean;
+    daysRemaining?: number;
+    nextAllowedDate?: string | null;
+    lastDisplayNameChange?: string | null;
+  };
 }
 
 // Format response time label to ensure "Usually replies in __ mins" is communicated clearly and completely
@@ -219,12 +246,48 @@ const PublicProfile: React.FC = () => {
   const [showKycModal, setShowKycModal] = useState(false);
   const location = useLocation();
 
-  // Edit Profile / Description Modal State
+  // Edit Profile Modal State (3 Pills: General, Password, Delete Account)
   const [showEditModal, setShowEditModal] = useState(false);
+  const [activeEditPill, setActiveEditPill] = useState<'general' | 'password' | 'delete'>('general');
+
+  // Pill 1: General (Username, Display Name, Email)
+  const [editUsername, setEditUsername] = useState('');
+  const [usernameChangedLocked, setUsernameChangedLocked] = useState(false);
+  const [usernameStatus, setUsernameStatus] = useState<{ checking: boolean; available: boolean | null; message: string }>({
+    checking: false,
+    available: null,
+    message: ''
+  });
   const [editFullName, setEditFullName] = useState('');
-  const [editDescription, setEditDescription] = useState('');
-  const [editProfilePicture, setEditProfilePicture] = useState('');
+  const [displayNameCooldown, setDisplayNameCooldown] = useState<PublicUser['displayNameCooldown'] | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountAuthProvider, setAccountAuthProvider] = useState<string>('email');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState<EmailChangeCooldownStatus | null>(null);
+  const [requestingEmailChange, setRequestingEmailChange] = useState(false);
+  const [showEmailOtpModal, setShowEmailOtpModal] = useState(false);
+  const [emailVerificationToken, setEmailVerificationToken] = useState('');
+  const [pendingNewEmail, setPendingNewEmail] = useState('');
+
+  // Pill 2: Password
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [passwordCooldown, setPasswordCooldown] = useState<PasswordChangeCooldownStatus | null>(null);
+  const [requestingPwdChange, setRequestingPwdChange] = useState(false);
+  const [showPasswordOtpModal, setShowPasswordOtpModal] = useState(false);
+  const [passwordVerificationToken, setPasswordVerificationToken] = useState('');
+
+  // Pill 3: Delete Account (OTP + 10-day temporary delete)
+  const [deleteOtpSent, setDeleteOtpSent] = useState(false);
+  const [deleteOtpInput, setDeleteOtpInput] = useState('');
+  const [sendingDeleteOtp, setSendingDeleteOtp] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Timer to dynamically update relative last seen times every 30s
   useEffect(() => {
@@ -272,38 +335,204 @@ const PublicProfile: React.FC = () => {
     return () => clearInterval(pollInterval);
   }, [username]);
 
-  const handleOpenEditModal = () => {
+  const handleOpenEditModal = async () => {
     if (!profileUser) return;
+    setActiveEditPill('general');
+    setEditUsername(profileUser.username || '');
+    setUsernameChangedLocked(Boolean(profileUser.usernameChanged));
+    setUsernameStatus({ checking: false, available: null, message: '' });
     setEditFullName(profileUser.fullName || '');
-    setEditDescription(profileUser.description || DEFAULT_DESCRIPTION);
-    setEditProfilePicture(profileUser.profilePicture || '');
+    setDisplayNameCooldown(profileUser.displayNameCooldown || null);
+    setNewEmailInput('');
+    setCurrentPasswordInput('');
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    setDeleteOtpSent(false);
+    setDeleteOtpInput('');
     setShowEditModal(true);
+
+    try {
+      const [me, emailCd, pwdCd] = await Promise.all([
+        getProfile().catch(() => null),
+        getEmailChangeCooldownStatus().catch(() => null),
+        getPasswordChangeCooldownStatus().catch(() => null),
+      ]);
+      if (me) {
+        setAccountEmail(me.email || '');
+        setAccountAuthProvider(me.authProvider || 'email');
+        setUsernameChangedLocked(Boolean(me.usernameChanged));
+        if (me.displayNameCooldown) setDisplayNameCooldown(me.displayNameCooldown);
+        if (me.fullName || me.displayName) setEditFullName(me.fullName || me.displayName || '');
+      }
+      if (emailCd) setEmailCooldown(emailCd);
+      if (pwdCd) setPasswordCooldown(pwdCd);
+    } catch {
+      // ignore background fetch errors
+    }
   };
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleCheckUsernameAvailability = async (candidate: string) => {
+    const trimmed = candidate.trim();
+    if (!profileUser || usernameChangedLocked || trimmed === profileUser.username) {
+      setUsernameStatus({ checking: false, available: null, message: '' });
+      return;
+    }
+    if (trimmed.length < 3 || !/^[a-zA-Z0-9_]+$/.test(trimmed)) {
+      setUsernameStatus({
+        checking: false,
+        available: false,
+        message: '3-50 chars: letters, numbers, and underscores only'
+      });
+      return;
+    }
+    try {
+      setUsernameStatus({ checking: true, available: null, message: 'Checking...' });
+      const res = await checkUsernameAvailability(trimmed);
+      setUsernameStatus({
+        checking: false,
+        available: res.available,
+        message: res.available ? 'Username is available' : (res.message || 'Username is already taken')
+      });
+    } catch (err: any) {
+      setUsernameStatus({
+        checking: false,
+        available: false,
+        message: err.message || 'Could not verify username'
+      });
+    }
+  };
+
+  const handleSaveGeneralProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileUser) return;
+
+    const payload: Record<string, string> = {};
+    const trimmedUsername = editUsername.trim();
+    const trimmedDisplayName = editFullName.trim();
+
+    if (!usernameChangedLocked && trimmedUsername && trimmedUsername !== profileUser.username) {
+      payload.username = trimmedUsername;
+    }
+    if (trimmedDisplayName && trimmedDisplayName !== (profileUser.fullName || '')) {
+      payload.displayName = trimmedDisplayName;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      showError('No changes to save');
+      return;
+    }
+
     try {
       setSavingProfile(true);
-      const updated = await updateProfile({
-        fullName: editFullName,
-        description: editDescription,
-        profilePicture: editProfilePicture,
-      });
+      const updated = await updateProfile(payload as any);
+      const nextUsername = updated.username || profileUser.username;
+      const nextFullName = updated.fullName || updated.displayName || profileUser.fullName;
 
       setProfileUser(prev => prev ? {
         ...prev,
-        fullName: updated.fullName || editFullName,
-        description: updated.description || editDescription,
-        profilePicture: updated.profilePicture || editProfilePicture,
+        username: nextUsername,
+        fullName: nextFullName,
+        usernameChanged: updated.usernameChanged ?? prev.usernameChanged,
+        displayNameCooldown: updated.displayNameCooldown ?? prev.displayNameCooldown,
       } : null);
 
+      setUsernameChangedLocked(Boolean(updated.usernameChanged));
+      if (updated.displayNameCooldown) setDisplayNameCooldown(updated.displayNameCooldown);
+      window.dispatchEvent(new Event('storage'));
+
       showSuccess('Profile updated successfully!');
-      setShowEditModal(false);
+      if (nextUsername && nextUsername !== profileUser.username) {
+        setShowEditModal(false);
+        navigate(`/u/${encodeURIComponent(nextUsername)}`, { replace: true });
+      }
     } catch (err: any) {
-      console.error('Error saving profile:', err);
       showError(err.message || 'Failed to update profile');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleRequestEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newEmailInput.trim();
+    if (!trimmed) {
+      showError('Please enter your new email address');
+      return;
+    }
+    try {
+      setRequestingEmailChange(true);
+      const res = await requestEmailChange(trimmed);
+      setEmailVerificationToken(res.verificationToken);
+      setPendingNewEmail(res.pendingEmail || trimmed);
+      setShowEmailOtpModal(true);
+      showSuccess('OTP sent to your current email address');
+    } catch (err: any) {
+      showError(err.message || 'Failed to request email change');
+    } finally {
+      setRequestingEmailChange(false);
+    }
+  };
+
+  const handleRequestPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPasswordInput.length < 6) {
+      showError('New password must be at least 6 characters');
+      return;
+    }
+    if (newPasswordInput !== confirmPasswordInput) {
+      showError('New passwords do not match');
+      return;
+    }
+    if (accountAuthProvider !== 'google' && !currentPasswordInput) {
+      showError('Current password is required');
+      return;
+    }
+    try {
+      setRequestingPwdChange(true);
+      const res = await requestPasswordChange(
+        accountAuthProvider === 'google' ? '' : currentPasswordInput,
+        newPasswordInput
+      );
+      setPasswordVerificationToken(res.verificationToken);
+      setShowPasswordOtpModal(true);
+      showSuccess('Verification OTP sent to your email');
+    } catch (err: any) {
+      showError(err.message || 'Failed to request password change');
+    } finally {
+      setRequestingPwdChange(false);
+    }
+  };
+
+  const handleSendDeleteOtp = async () => {
+    try {
+      setSendingDeleteOtp(true);
+      const res = await requestAccountDeletion();
+      setDeleteOtpSent(true);
+      showSuccess(res.message || 'Account deletion OTP sent to your email');
+    } catch (err: any) {
+      showError(err.message || 'Failed to send deletion OTP');
+    } finally {
+      setSendingDeleteOtp(false);
+    }
+  };
+
+  const handleConfirmAccountDeletion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteOtpInput.trim() || deleteOtpInput.trim().length !== 6) {
+      showError('Please enter the 6-digit OTP sent to your email');
+      return;
+    }
+    try {
+      setConfirmingDelete(true);
+      const res = await confirmAccountDeletion(deleteOtpInput.trim());
+      showSuccess(res.message || 'Account temporarily deleted for 10 days');
+      setShowEditModal(false);
+      await logout();
+      navigate('/');
+    } catch (err: any) {
+      showError(err.message || 'Failed to confirm account deletion');
+    } finally {
+      setConfirmingDelete(false);
     }
   };
 
@@ -530,18 +759,6 @@ const PublicProfile: React.FC = () => {
                       title="Currently Online"
                     />
                   )}
-
-                  {/* Edit Profile Picture Button (Own Profile) */}
-                  {isOwnProfile && (
-                    <button
-                      type="button"
-                      onClick={handleOpenEditModal}
-                      className="absolute -bottom-1 -right-1 bg-xsm-yellow text-black p-1.5 rounded-full hover:bg-yellow-400 transition-colors shadow-lg border border-black/40"
-                      title="Upload Profile Picture"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
 
                 {/* Right: Online / Offline Status Box */}
@@ -687,16 +904,6 @@ const PublicProfile: React.FC = () => {
               <div className="lg:col-span-7 bg-xsm-dark-gray rounded-xl pt-3 pb-3.5 px-4 sm:px-5 shadow-lg border border-xsm-medium-gray/30 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-2">
                   <h2 className="text-base sm:text-lg font-bold text-xsm-yellow">About</h2>
-                  {isOwnProfile && (
-                    <button
-                      type="button"
-                      onClick={handleOpenEditModal}
-                      className="text-xsm-light-gray hover:text-xsm-yellow transition-colors flex items-center gap-1 text-xs font-semibold"
-                      title="Edit Description"
-                    >
-                      <Edit className="w-3.5 h-3.5" /> Edit
-                    </button>
-                  )}
                 </div>
 
                 {/* Fixed height container for ~5 lines with internal vertical scrollbar if longer */}
@@ -805,13 +1012,13 @@ const PublicProfile: React.FC = () => {
         </div>
       </div>
 
-      {/* ── EDIT PROFILE & DESCRIPTION MODAL ── */}
+      {/* ── EDIT PROFILE MODAL (3 PILLS: GENERAL / PASSWORD / DELETE ACCOUNT) ── */}
       {showEditModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-xsm-dark-gray border border-xsm-yellow/40 rounded-2xl p-6 w-full max-w-lg shadow-2xl space-y-4">
+          <div className="bg-xsm-dark-gray border border-xsm-yellow/40 rounded-2xl p-6 w-full max-w-xl shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-xsm-medium-gray/30 pb-3">
               <h3 className="text-lg font-bold text-xsm-yellow flex items-center gap-2">
-                <Edit className="w-5 h-5" /> Edit Profile & Description
+                <Edit className="w-5 h-5" /> Edit Profile & Account Settings
               </h3>
               <button
                 type="button"
@@ -822,110 +1029,370 @@ const PublicProfile: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              {/* Profile Picture Image Upload */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 mb-1.5">Profile Picture</label>
-                <div className="flex items-center gap-4 bg-xsm-black/60 p-3 rounded-xl border border-xsm-medium-gray/30">
-                  <div className="w-14 h-14 rounded-full overflow-hidden bg-xsm-yellow flex items-center justify-center flex-shrink-0 ring-2 ring-xsm-yellow/30 shadow">
-                    {editProfilePicture ? (
-                      <img src={editProfilePicture} alt="Avatar Preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <UserIcon className="w-8 h-8 text-black" />
+            {/* 3 Pills Navigation */}
+            <div className="flex flex-wrap gap-2 bg-xsm-black/60 p-1.5 rounded-xl border border-xsm-medium-gray/30">
+              <button
+                type="button"
+                onClick={() => setActiveEditPill('general')}
+                className={`flex-1 min-w-[110px] py-2 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  activeEditPill === 'general'
+                    ? 'bg-xsm-yellow text-black shadow'
+                    : 'text-gray-300 hover:text-white hover:bg-xsm-medium-gray/20'
+                }`}
+              >
+                <UserIcon className="w-3.5 h-3.5" /> General
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEditPill('password')}
+                className={`flex-1 min-w-[110px] py-2 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  activeEditPill === 'password'
+                    ? 'bg-xsm-yellow text-black shadow'
+                    : 'text-gray-300 hover:text-white hover:bg-xsm-medium-gray/20'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" /> Password
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveEditPill('delete')}
+                className={`flex-1 min-w-[120px] py-2 px-3 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  activeEditPill === 'delete'
+                    ? 'bg-red-600 text-white shadow'
+                    : 'text-red-400 hover:text-red-300 hover:bg-red-500/10'
+                }`}
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Account
+              </button>
+            </div>
+
+            {/* PILL 1: GENERAL (Username once -> permanent, Display Name 1x/2mo, Email 14d + OTP) */}
+            {activeEditPill === 'general' && (
+              <div className="space-y-5">
+                <form onSubmit={handleSaveGeneralProfile} className="space-y-4 bg-xsm-black/40 p-4 rounded-xl border border-xsm-medium-gray/30">
+                  {/* Username */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1 flex items-center justify-between">
+                      <span>Username</span>
+                      {usernameChangedLocked ? (
+                        <span className="text-[10px] text-amber-400 font-bold flex items-center gap-1">
+                          <Lock className="w-3 h-3" /> Permanent (Changed Once)
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-emerald-400 font-semibold">
+                          1 change allowed (then permanent)
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="text"
+                      value={editUsername}
+                      onChange={(e) => {
+                        setEditUsername(e.target.value);
+                        setUsernameStatus({ checking: false, available: null, message: '' });
+                      }}
+                      onBlur={(e) => handleCheckUsernameAvailability(e.target.value)}
+                      disabled={usernameChangedLocked}
+                      className={`xsm-input w-full text-xs ${
+                        usernameChangedLocked ? 'opacity-60 cursor-not-allowed bg-xsm-black/60 font-semibold text-xsm-yellow' : ''
+                      }`}
+                      placeholder="Enter unique username"
+                    />
+                    {!usernameChangedLocked && usernameStatus.message && (
+                      <p className={`text-[11px] mt-1 font-medium ${
+                        usernameStatus.available === true
+                          ? 'text-emerald-400'
+                          : usernameStatus.available === false
+                          ? 'text-red-400'
+                          : 'text-gray-400'
+                      }`}>
+                        {usernameStatus.message}
+                      </p>
+                    )}
+                    {!usernameChangedLocked && (
+                      <p className="text-[10px] text-gray-400 mt-1">
+                        Two users cannot share the same username. Once saved, your username becomes permanent.
+                      </p>
                     )}
                   </div>
-                  <div className="space-y-1.5 flex-1">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      id="avatar-file-upload"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          if (file.size > 5 * 1024 * 1024) {
-                            showError('Image size should be under 5MB');
-                            return;
-                          }
-                          const reader = new FileReader();
-                          reader.onload = (evt) => {
-                            setEditProfilePicture(evt.target?.result as string);
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      }}
-                    />
-                    <label
-                      htmlFor="avatar-file-upload"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-xsm-yellow text-black text-xs font-bold rounded-lg cursor-pointer hover:bg-yellow-400 transition-colors shadow-sm"
-                    >
-                      <Upload className="w-3.5 h-3.5" /> Upload Image File
+
+                  {/* Display Name (1 time in 2 months) */}
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1 flex items-center justify-between">
+                      <span>Display Name</span>
+                      {displayNameCooldown?.cooldownActive ? (
+                        <span className="text-[10px] text-amber-400 font-bold flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> {displayNameCooldown.daysRemaining}d left
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-gray-400">1 change every 2 months</span>
+                      )}
                     </label>
-                    <p className="text-[10px] text-gray-400">PNG, JPG, WEBP up to 5MB</p>
+                    <input
+                      type="text"
+                      value={editFullName}
+                      onChange={(e) => setEditFullName(e.target.value)}
+                      disabled={Boolean(displayNameCooldown?.cooldownActive)}
+                      className={`xsm-input w-full text-xs ${
+                        displayNameCooldown?.cooldownActive ? 'opacity-60 cursor-not-allowed bg-xsm-black/60' : ''
+                      }`}
+                      placeholder="Enter your display name"
+                    />
+                    {displayNameCooldown?.cooldownActive && displayNameCooldown.nextAllowedDate && (
+                      <p className="text-[11px] text-amber-400 mt-1">
+                        Display name can be changed once every 2 months. Next change allowed on{' '}
+                        {new Date(displayNameCooldown.nextAllowedDate).toLocaleDateString()}.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingProfile || usernameStatus.available === false}
+                      className="px-4 py-2 text-xs font-bold text-black bg-xsm-yellow hover:bg-yellow-400 disabled:opacity-50 rounded-lg transition-colors shadow"
+                    >
+                      {savingProfile ? 'Saving...' : 'Save General Changes'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Email Change (14 days cooldown + Email OTP) */}
+                <form onSubmit={handleRequestEmailChange} className="space-y-3 bg-xsm-black/40 p-4 rounded-xl border border-xsm-medium-gray/30">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-xsm-yellow" /> Email Address
+                    </h4>
+                    <span className="text-[10px] text-gray-400">Changeable every 14 days via OTP</span>
+                  </div>
+
+                  {accountEmail && (
+                    <div className="text-[11px] text-gray-300 bg-xsm-black/60 px-3 py-2 rounded-lg border border-xsm-medium-gray/20">
+                      Current Email: <span className="font-semibold text-xsm-yellow">{accountEmail}</span>
+                    </div>
+                  )}
+
+                  {emailCooldown?.cooldownActive ? (
+                    <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                      Email change is on cooldown. You can change your email again in{' '}
+                      <strong>{emailCooldown.daysRemaining} day(s)</strong>
+                      {emailCooldown.nextAllowedDate ? ` (${new Date(emailCooldown.nextAllowedDate).toLocaleDateString()})` : ''}.
+                    </div>
+                  ) : (
+                    <>
+                      <input
+                        type="email"
+                        value={newEmailInput}
+                        onChange={(e) => setNewEmailInput(e.target.value)}
+                        className="xsm-input w-full text-xs"
+                        placeholder="Enter new email address"
+                      />
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={requestingEmailChange}
+                          className="px-4 py-2 text-xs font-bold text-black bg-xsm-yellow hover:bg-yellow-400 disabled:opacity-50 rounded-lg transition-colors"
+                        >
+                          {requestingEmailChange ? 'Sending OTP...' : 'Send Email OTP'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+              </div>
+            )}
+
+            {/* PILL 2: PASSWORD (Current Password + New Password + Email OTP) */}
+            {activeEditPill === 'password' && (
+              <form onSubmit={handleRequestPasswordChange} className="space-y-4 bg-xsm-black/40 p-4 rounded-xl border border-xsm-medium-gray/30">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5 text-xsm-yellow" /> Change Password
+                  </h4>
+                  <span className="text-[10px] text-gray-400">Verified via Email OTP</span>
+                </div>
+
+                {passwordCooldown?.cooldownActive ? (
+                  <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg p-3">
+                    Password change is on cooldown ({passwordCooldown.hoursRemaining}h remaining).
+                  </div>
+                ) : (
+                  <>
+                    {accountAuthProvider === 'google' ? (
+                      <div className="text-[11px] text-blue-300 bg-blue-500/10 border border-blue-500/30 rounded-lg p-2.5">
+                        Signed in with Google. Enter a new password below and confirm with Email OTP.
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-300 mb-1">Current Password</label>
+                        <div className="relative">
+                          <input
+                            type={showCurrentPwd ? 'text' : 'password'}
+                            value={currentPasswordInput}
+                            onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                            className="xsm-input w-full text-xs pr-9"
+                            placeholder="Enter current password"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowCurrentPwd(v => !v)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                          >
+                            {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">New Password</label>
+                      <div className="relative">
+                        <input
+                          type={showNewPwd ? 'text' : 'password'}
+                          value={newPasswordInput}
+                          onChange={(e) => setNewPasswordInput(e.target.value)}
+                          className="xsm-input w-full text-xs pr-9"
+                          placeholder="Minimum 6 characters"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPwd(v => !v)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                        >
+                          {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-300 mb-1">Confirm New Password</label>
+                      <div className="relative">
+                        <input
+                          type={showConfirmPwd ? 'text' : 'password'}
+                          value={confirmPasswordInput}
+                          onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                          className="xsm-input w-full text-xs pr-9"
+                          placeholder="Re-enter new password"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPwd(v => !v)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                        >
+                          {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        disabled={requestingPwdChange}
+                        className="px-4 py-2 text-xs font-bold text-black bg-xsm-yellow hover:bg-yellow-400 disabled:opacity-50 rounded-lg transition-colors"
+                      >
+                        {requestingPwdChange ? 'Sending OTP...' : 'Update Password (Send OTP)'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            )}
+
+            {/* PILL 3: DELETE ACCOUNT (OTP Confirmation + 10-Day Temporary -> Permanent) */}
+            {activeEditPill === 'delete' && (
+              <div className="space-y-4 bg-red-950/20 p-4 rounded-xl border border-red-500/30">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-bold text-red-400">Delete Account</h4>
+                    <p className="text-xs text-gray-300 leading-relaxed">
+                      Confirming deletion will <strong>temporarily delete your account for 10 days</strong>. You will be logged out immediately. After 10 days, your account and data will be <strong>permanently deleted</strong>.
+                    </p>
                   </div>
                 </div>
-              </div>
 
-              {/* Username (Locked / Cannot be changed) */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 mb-1 flex items-center justify-between">
-                  <span>Username</span>
-                  <span className="text-[10px] text-amber-400 font-bold flex items-center gap-1">
-                    <Lock className="w-3 h-3" /> Permanent
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  value={`@${profileUser.username}`}
-                  disabled
-                  className="xsm-input w-full text-xs opacity-60 cursor-not-allowed bg-xsm-black/60 font-semibold text-xsm-yellow"
-                />
+                {!deleteOtpSent ? (
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={handleSendDeleteOtp}
+                      disabled={sendingDeleteOtp}
+                      className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg transition-colors"
+                    >
+                      {sendingDeleteOtp ? 'Sending OTP...' : 'Send Deletion OTP to Email'}
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleConfirmAccountDeletion} className="space-y-3 pt-2 border-t border-red-500/20">
+                    <p className="text-xs text-gray-300">
+                      Enter the 6-digit verification code sent to <strong>{accountEmail || 'your email'}</strong>:
+                    </p>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={deleteOtpInput}
+                      onChange={(e) => setDeleteOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="xsm-input w-full text-center tracking-[0.4em] font-mono text-sm"
+                      placeholder="000000"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSendDeleteOtp}
+                        disabled={sendingDeleteOtp}
+                        className="text-xs text-gray-400 hover:text-white underline"
+                      >
+                        {sendingDeleteOtp ? 'Resending...' : 'Resend OTP'}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={confirmingDelete || deleteOtpInput.length !== 6}
+                        className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg transition-colors"
+                      >
+                        {confirmingDelete ? 'Deleting...' : 'Confirm Delete (10 Days)'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
-
-              {/* Full Name */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 mb-1">Full Name / Display Name</label>
-                <input
-                  type="text"
-                  value={editFullName}
-                  onChange={(e) => setEditFullName(e.target.value)}
-                  className="xsm-input w-full text-xs"
-                  placeholder="Enter your full name or display title"
-                />
-              </div>
-
-              {/* About Description */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-300 mb-1">About / Bio Description</label>
-                <textarea
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="xsm-input w-full text-xs min-h-[120px] resize-y"
-                  placeholder="Describe your background, specialty, and channel portfolio..."
-                  rows={4}
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-xsm-medium-gray/30">
-                <button
-                  type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-4 py-2 text-xs font-bold text-gray-300 bg-xsm-black hover:bg-xsm-medium-gray/50 rounded-lg transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="px-5 py-2 text-xs font-bold text-black bg-xsm-yellow hover:bg-yellow-400 rounded-lg transition-colors flex items-center gap-1.5 shadow"
-                >
-                  {savingProfile ? 'Saving...' : 'Save Profile'}
-                </button>
-              </div>
-            </form>
+            )}
           </div>
         </div>
+      )}
+
+      {/* Dual Email OTP Verification Modal */}
+      {showEmailOtpModal && (
+        <DualEmailVerificationModal
+          isOpen={showEmailOtpModal}
+          onClose={() => setShowEmailOtpModal(false)}
+          onSuccess={(updatedEmail) => {
+            setAccountEmail(updatedEmail);
+            setNewEmailInput('');
+            setShowEmailOtpModal(false);
+            getEmailChangeCooldownStatus().then(setEmailCooldown).catch(() => {});
+          }}
+          currentEmail={accountEmail}
+          newEmail={pendingNewEmail}
+          verificationToken={emailVerificationToken}
+        />
+      )}
+
+      {/* Password Change OTP Verification Modal */}
+      {showPasswordOtpModal && (
+        <PasswordVerificationModal
+          isOpen={showPasswordOtpModal}
+          onClose={() => setShowPasswordOtpModal(false)}
+          onSuccess={() => {
+            setCurrentPasswordInput('');
+            setNewPasswordInput('');
+            setConfirmPasswordInput('');
+            setShowPasswordOtpModal(false);
+            getPasswordChangeCooldownStatus().then(setPasswordCooldown).catch(() => {});
+          }}
+          email={accountEmail}
+          verificationToken={passwordVerificationToken}
+          isGoogleUser={accountAuthProvider === 'google'}
+        />
       )}
 
       {/* ── SELLER RESPONSE TIME INFO MODAL ── */}

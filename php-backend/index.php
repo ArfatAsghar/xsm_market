@@ -521,6 +521,12 @@ function handleUserRoutes($controller, $path, $method) {
         case $path === '/user/password/cooldown-status' && $method === 'GET':
             $controller->getPasswordChangeCooldown();
             break;
+        case $path === '/user/account/delete-request' && $method === 'POST':
+            $controller->requestAccountDeletion();
+            break;
+        case $path === '/user/account/delete-confirm' && $method === 'POST':
+            $controller->confirmAccountDeletion();
+            break;
         // VIP routes
         case $path === '/user/buy-vip' && $method === 'POST':
             $controller->buyVip();

@@ -320,6 +320,10 @@ class AuthController {
         }
         
         try {
+            if (class_exists('UserController')) {
+                UserController::ensureAccountSettingsColumns($this->db);
+                UserController::purgeExpiredDeletedAccounts($this->db);
+            }
             // Find user
             $stmt = $this->db->prepare("SELECT * FROM users WHERE email = ?");
             $stmt->execute([$email]);
@@ -332,6 +336,19 @@ class AuthController {
             
             if (!$user) {
                 Response::error('Invalid credentials', 401);
+                return;
+            }
+
+            // Block temporarily deleted accounts during the 10-day grace period
+            if (!empty($user['deletedAt'])) {
+                $permDate = !empty($user['scheduledPermanentDeleteAt'])
+                    ? date('Y-m-d', strtotime($user['scheduledPermanentDeleteAt']))
+                    : 'soon';
+                Response::error(
+                    "Your account is temporarily deleted and scheduled for permanent deletion on {$permDate}.",
+                    403,
+                    ['accountDeleted' => true, 'scheduledPermanentDeleteAt' => $user['scheduledPermanentDeleteAt'] ?? null]
+                );
                 return;
             }
             
@@ -730,6 +747,18 @@ class AuthController {
             }
             
             // Auto-unban if ban has expired (Revision 13)
+            if (!empty($user['deletedAt'])) {
+                $permDate = !empty($user['scheduledPermanentDeleteAt'])
+                    ? date('Y-m-d', strtotime($user['scheduledPermanentDeleteAt']))
+                    : 'soon';
+                Response::error(
+                    "Your account is temporarily deleted and scheduled for permanent deletion on {$permDate}.",
+                    403,
+                    ['accountDeleted' => true, 'scheduledPermanentDeleteAt' => $user['scheduledPermanentDeleteAt'] ?? null]
+                );
+                return;
+            }
+
             if (!empty($user['isBanned'])) {
                 if (!empty($user['banExpires'])) {
                     $expires = strtotime($user['banExpires']);

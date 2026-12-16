@@ -89,6 +89,10 @@ class AuthMiddleware {
                 Response::error('The user belonging to this token no longer exists.', 401);
             }
 
+            if (!empty($currentUser['deletedAt'])) {
+                Response::error('This account is temporarily deleted and scheduled for permanent deletion.', 403);
+            }
+
             // Check ban status — send hard 403 if banned
             $currentUser = self::resolveBanStatus($currentUser, true);
             // resolveBanStatus will have already called Response::error() if banned;

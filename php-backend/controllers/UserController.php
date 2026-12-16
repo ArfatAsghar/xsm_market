@@ -28,6 +28,8 @@ class UserController {
         $checked = true;
 
         $columnsToEnsure = [
+            'fullName' => "ALTER TABLE users ADD COLUMN fullName VARCHAR(100) NULL",
+            'displayName' => "ALTER TABLE users ADD COLUMN displayName VARCHAR(100) NULL",
             'usernameChanged' => "ALTER TABLE users ADD COLUMN usernameChanged TINYINT(1) NOT NULL DEFAULT 0",
             'usernameChangedAt' => "ALTER TABLE users ADD COLUMN usernameChangedAt DATETIME NULL",
             'lastDisplayNameChange' => "ALTER TABLE users ADD COLUMN lastDisplayNameChange DATETIME NULL",
@@ -37,15 +39,20 @@ class UserController {
             'deleteAccountOTPExpires' => "ALTER TABLE users ADD COLUMN deleteAccountOTPExpires DATETIME NULL"
         ];
 
+        try {
+            $existingCols = $pdo->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
+        } catch (Throwable $e) {
+            error_log("SHOW COLUMNS FROM users failed: " . $e->getMessage());
+            $existingCols = [];
+        }
+
         foreach ($columnsToEnsure as $col => $alterSql) {
-            try {
-                $check = $pdo->prepare("SHOW COLUMNS FROM users LIKE ?");
-                $check->execute([$col]);
-                if (!$check->fetch()) {
+            if (!in_array($col, $existingCols, true)) {
+                try {
                     $pdo->exec($alterSql);
+                } catch (Throwable $e) {
+                    error_log("Column add failed for {$col}: " . $e->getMessage());
                 }
-            } catch (Throwable $e) {
-                error_log("Column check/add failed for {$col}: " . $e->getMessage());
             }
         }
     }

@@ -621,6 +621,8 @@ class UserController {
             $username = isset($input['username']) ? trim($input['username']) : null;
             $displayNameInput = $input['displayName'] ?? ($input['fullName'] ?? null);
             $displayName = $displayNameInput !== null ? trim($displayNameInput) : null;
+            $profilePicture = $input['profilePicture'] ?? null;
+            $description = $input['description'] ?? null;
             
             $updates = [];
             $params = [];
@@ -630,7 +632,7 @@ class UserController {
             self::ensureAccountSettingsColumns($pdo);
             
             // Get current user data
-            $stmt = $pdo->prepare("SELECT username, fullName, displayName, usernameChanged, lastDisplayNameChange FROM users WHERE id = ?");
+            $stmt = $pdo->prepare("SELECT username, fullName, displayName, profilePicture, description, usernameChanged, lastDisplayNameChange FROM users WHERE id = ?");
             $stmt->execute([$user['id']]);
             $currentUser = $stmt->fetch(PDO::FETCH_ASSOC);
             
@@ -693,6 +695,20 @@ class UserController {
                 $params[] = $displayName;
                 $updates[] = "lastDisplayNameChange = NOW()";
                 $changes[] = "displayName updated";
+            }
+
+            // Update profile picture if provided and different
+            if ($profilePicture !== null && $profilePicture !== ($currentUser['profilePicture'] ?? null)) {
+                $updates[] = "profilePicture = ?";
+                $params[] = $profilePicture;
+                $changes[] = 'profile picture updated';
+            }
+
+            // Update description if provided and different
+            if ($description !== null && $description !== ($currentUser['description'] ?? null)) {
+                $updates[] = "description = ?";
+                $params[] = $description;
+                $changes[] = 'description updated';
             }
             
             // Apply updates if any

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Lock, Mail, KeyRound, Trash2, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { User as UserIcon, Edit, Calendar, MessageCircle, Crown, Clock, DollarSign, CheckCircle2, ShieldCheck, Shield, Users, ChevronDown, ChevronUp, X, Check, Lock, Mail, KeyRound, Trash2, AlertTriangle, Eye, EyeOff, Camera } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { useNotifications } from '@/context/NotificationContext';
 import {
@@ -283,6 +283,12 @@ const PublicProfile: React.FC = () => {
   const [showPasswordOtpModal, setShowPasswordOtpModal] = useState(false);
   const [passwordVerificationToken, setPasswordVerificationToken] = useState('');
 
+  // Direct Profile Picture upload & Inline About Description edit state
+  const [uploadingPp, setUploadingPp] = useState(false);
+  const [editingAbout, setEditingAbout] = useState(false);
+  const [aboutDraft, setAboutDraft] = useState('');
+  const [savingAbout, setSavingAbout] = useState(false);
+
   // Pill 3: Delete Account (OTP + 10-day temporary delete)
   const [deleteOtpSent, setDeleteOtpSent] = useState(false);
   const [deleteOtpInput, setDeleteOtpInput] = useState('');
@@ -334,6 +340,52 @@ const PublicProfile: React.FC = () => {
 
     return () => clearInterval(pollInterval);
   }, [username]);
+
+  const handleDirectProfilePictureChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !profileUser) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showError('Image size should be under 5MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      const dataUrl = evt.target?.result as string;
+      if (!dataUrl) return;
+      try {
+        setUploadingPp(true);
+        const updated = await updateProfile({ profilePicture: dataUrl });
+        const nextPic = updated.profilePicture || dataUrl;
+        setProfileUser(prev => prev ? { ...prev, profilePicture: nextPic } : null);
+        window.dispatchEvent(new Event('storage'));
+        showSuccess('Profile picture updated!');
+      } catch (err: any) {
+        showError(err.message || 'Failed to update profile picture');
+      } finally {
+        setUploadingPp(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveAboutDescription = async () => {
+    if (!profileUser) return;
+    try {
+      setSavingAbout(true);
+      const updated = await updateProfile({ description: aboutDraft });
+      setProfileUser(prev => prev ? {
+        ...prev,
+        description: updated.description ?? aboutDraft,
+      } : null);
+      setEditingAbout(false);
+      showSuccess('Description updated!');
+    } catch (err: any) {
+      showError(err.message || 'Failed to update description');
+    } finally {
+      setSavingAbout(false);
+    }
+  };
 
   const handleOpenEditModal = async () => {
     if (!profileUser) return;
@@ -759,6 +811,28 @@ const PublicProfile: React.FC = () => {
                       title="Currently Online"
                     />
                   )}
+
+                  {/* Direct Profile Picture Upload Button (Own Profile) */}
+                  {isOwnProfile && (
+                    <>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        id="direct-avatar-upload"
+                        className="hidden"
+                        onChange={handleDirectProfilePictureChange}
+                      />
+                      <label
+                        htmlFor="direct-avatar-upload"
+                        className={`absolute -bottom-1 -right-1 bg-xsm-yellow text-black p-1.5 rounded-full hover:bg-yellow-400 transition-colors shadow-lg border border-black/40 cursor-pointer ${
+                          uploadingPp ? 'opacity-60 pointer-events-none' : ''
+                        }`}
+                        title="Upload Profile Picture"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                      </label>
+                    </>
+                  )}
                 </div>
 
                 {/* Right: Online / Offline Status Box */}
@@ -904,14 +978,57 @@ const PublicProfile: React.FC = () => {
               <div className="lg:col-span-7 bg-xsm-dark-gray rounded-xl pt-3 pb-3.5 px-4 sm:px-5 shadow-lg border border-xsm-medium-gray/30 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-2">
                   <h2 className="text-base sm:text-lg font-bold text-xsm-yellow">About</h2>
+                  {isOwnProfile && !editingAbout && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAboutDraft(profileUser.description || DEFAULT_DESCRIPTION);
+                        setEditingAbout(true);
+                      }}
+                      className="text-xsm-light-gray hover:text-xsm-yellow transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                      title="Edit Description"
+                    >
+                      <Edit className="w-3.5 h-3.5" /> Edit
+                    </button>
+                  )}
                 </div>
 
-                {/* Fixed height container for ~5 lines with internal vertical scrollbar if longer */}
-                <div className="h-[105px] overflow-y-auto pr-1.5 custom-scrollbar flex-1">
-                  <p className="text-xsm-light-gray text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">
-                    {profileUser.description || DEFAULT_DESCRIPTION}
-                  </p>
-                </div>
+                {editingAbout ? (
+                  <div className="space-y-2 flex-1 flex flex-col">
+                    <textarea
+                      value={aboutDraft}
+                      onChange={(e) => setAboutDraft(e.target.value)}
+                      className="xsm-input w-full text-xs sm:text-sm min-h-[85px] resize-y"
+                      placeholder="Describe your background, specialty, and channel portfolio..."
+                      rows={3}
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingAbout(false)}
+                        disabled={savingAbout}
+                        className="px-3 py-1 text-xs font-semibold text-gray-300 bg-xsm-black hover:bg-xsm-medium-gray/40 rounded-lg transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveAboutDescription}
+                        disabled={savingAbout}
+                        className="px-3 py-1 text-xs font-bold text-black bg-xsm-yellow hover:bg-yellow-400 disabled:opacity-50 rounded-lg transition-colors"
+                      >
+                        {savingAbout ? 'Saving...' : 'Save'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Fixed height container for ~5 lines with internal vertical scrollbar if longer */
+                  <div className="h-[105px] overflow-y-auto pr-1.5 custom-scrollbar flex-1">
+                    <p className="text-xsm-light-gray text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">
+                      {profileUser.description || DEFAULT_DESCRIPTION}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Combined Completed Deals & Trading Volume Card */}

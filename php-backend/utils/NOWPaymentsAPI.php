@@ -65,6 +65,20 @@ class NOWPaymentsAPI {
         return $this->makeRequest('/currencies');
     }
 
+    public function getMerchantCoins() {
+        return $this->makeRequest('/merchant/coins');
+    }
+
+    private function normalizePayCurrency($payCurrency) {
+        $c = strtolower(trim((string)$payCurrency));
+        $aliases = [
+            'usdt' => 'usdttrc20',
+            'bnb' => 'bnbbsc',
+            'usdc' => 'usdcerc20',
+        ];
+        return $aliases[$c] ?? $c;
+    }
+
     public function getEstimatedPrice($fromCurrency, $toCurrency, $amount) {
         $endpoint = "/estimate?amount={$amount}&currency_from={$fromCurrency}&currency_to={$toCurrency}";
         return $this->makeRequest($endpoint);
@@ -88,6 +102,9 @@ class NOWPaymentsAPI {
         }
 
         $data = array_merge($defaultData, $paymentData);
+        if (!empty($data['pay_currency'])) {
+            $data['pay_currency'] = $this->normalizePayCurrency($data['pay_currency']);
+        }
         return $this->makeRequest('/payment', 'POST', $data);
     }
 
@@ -106,19 +123,90 @@ class NOWPaymentsAPI {
     }
 
     public function getSupportedCurrencies() {
-        // Return commonly supported cryptocurrencies for the UI
-        return [
-            ['code' => 'btc', 'name' => 'Bitcoin'],
-            ['code' => 'eth', 'name' => 'Ethereum'],
-            ['code' => 'usdt', 'name' => 'Tether (USDT)'],
-            ['code' => 'usdc', 'name' => 'USD Coin'],
-            ['code' => 'ltc', 'name' => 'Litecoin'],
-            ['code' => 'xrp', 'name' => 'Ripple'],
-            ['code' => 'ada', 'name' => 'Cardano'],
-            ['code' => 'dot', 'name' => 'Polkadot'],
-            ['code' => 'bnb', 'name' => 'Binance Coin'],
-            ['code' => 'sol', 'name' => 'Solana']
+        $knownNames = [
+            'usdttrc20' => 'Tether USDT (TRC-20)',
+            'usdtbsc'   => 'Tether USDT (BEP-20 / BSC)',
+            'usdterc20' => 'Tether USDT (ERC-20)',
+            'usdtsol'   => 'Tether USDT (Solana)',
+            'usdtmatic' => 'Tether USDT (Polygon)',
+            'usdtton'   => 'Tether USDT (TON)',
+            'bnbbsc'    => 'BNB (BSC / BEP-20)',
+            'bnbmainnet'=> 'BNB (Beacon Chain)',
+            'btc'       => 'Bitcoin (BTC)',
+            'eth'       => 'Ethereum (ETH)',
+            'ltc'       => 'Litecoin (LTC)',
+            'sol'       => 'Solana (SOL)',
+            'trx'       => 'TRON (TRX)',
+            'xrp'       => 'Ripple (XRP)',
+            'doge'      => 'Dogecoin (DOGE)',
+            'ton'       => 'Toncoin (TON)',
+            'usdcerc20' => 'USD Coin (ERC-20)',
+            'usdcbsc'   => 'USD Coin (BEP-20)',
+            'usdcsol'   => 'USD Coin (Solana)',
+            'usdcmatic' => 'USD Coin (Polygon)',
+            'ada'       => 'Cardano (ADA)',
+            'dot'       => 'Polkadot (DOT)',
+            'matic'     => 'Polygon (MATIC)',
+            'pol'       => 'Polygon (POL)',
+            'avax'      => 'Avalanche (AVAX)',
+            'bch'       => 'Bitcoin Cash (BCH)',
+            'xlm'       => 'Stellar (XLM)',
+            'shib'      => 'Shiba Inu (SHIB)',
+            'link'      => 'Chainlink (LINK)',
         ];
+
+        $priorityOrder = [
+            'usdttrc20', 'usdtbsc', 'bnbbsc', 'btc', 'eth', 'sol', 'ltc',
+            'trx', 'usdterc20', 'usdtsol', 'usdcerc20', 'usdcbsc', 'xrp', 'doge', 'ton', 'ada', 'dot'
+        ];
+
+        $codes = [];
+        try {
+            $merchantRes = $this->getMerchantCoins();
+            if (!empty($merchantRes['selectedCurrencies']) && is_array($merchantRes['selectedCurrencies'])) {
+                $codes = $merchantRes['selectedCurrencies'];
+            } elseif (!empty($merchantRes['currencies']) && is_array($merchantRes['currencies'])) {
+                $codes = $merchantRes['currencies'];
+            }
+        } catch (Throwable $e) {
+            error_log('NOWPayments /merchant/coins fallback: ' . $e->getMessage());
+        }
+
+        if (empty($codes)) {
+            try {
+                $allRes = $this->getAvailableCurrencies();
+                if (!empty($allRes['currencies']) && is_array($allRes['currencies'])) {
+                    $codes = $allRes['currencies'];
+                }
+            } catch (Throwable $e) {
+                error_log('NOWPayments /currencies fallback: ' . $e->getMessage());
+            }
+        }
+
+        if (empty($codes)) {
+            $codes = ['usdttrc20', 'usdtbsc', 'bnbbsc', 'btc', 'eth', 'ltc', 'sol', 'trx', 'xrp', 'ada', 'dot', 'usdcerc20'];
+        }
+
+        $codes = array_values(array_unique(array_map('strtolower', array_filter($codes))));
+
+        // Sort so popular coins appear first, remaining coins alphabetically
+        usort($codes, function ($a, $b) use ($priorityOrder) {
+            $pa = array_search($a, $priorityOrder, true);
+            $pb = array_search($b, $priorityOrder, true);
+            if ($pa !== false && $pb !== false) return $pa - $pb;
+            if ($pa !== false) return -1;
+            if ($pb !== false) return 1;
+            return strcmp($a, $b);
+        });
+
+        $result = [];
+        foreach ($codes as $code) {
+            $result[] = [
+                'code' => $code,
+                'name' => $knownNames[$code] ?? strtoupper($code),
+            ];
+        }
+        return $result;
     }
 
     public function createEscrowPayment($dealId, $amount, $currency = 'usd', $payCurrency = 'btc') {

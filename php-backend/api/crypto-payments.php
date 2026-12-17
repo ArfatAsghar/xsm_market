@@ -232,30 +232,42 @@ function createCryptoPayment() {
         $checkStmt = $pdo->prepare("
             SELECT * FROM crypto_payments 
             WHERE deal_id = ? AND payment_status IN ('waiting', 'confirming', 'sending')
+            ORDER BY id DESC
+            LIMIT 1
         ");
         $checkStmt->execute([$dealId]);
         $existingPayment = $checkStmt->fetch(PDO::FETCH_ASSOC);
         
         if ($existingPayment) {
-            // Return existing payment information
-            $existingMeta = !empty($existingPayment['webhook_data']) ? (json_decode($existingPayment['webhook_data'], true) ?: []) : [];
-            echo json_encode([
-                'success' => true,
-                'message' => 'Payment already exists',
-                'payment' => [
-                    'payment_id' => $existingPayment['nowpayments_payment_id'],
-                    'payment_url' => $existingPayment['payment_url'],
-                    'qr_code_url' => $existingPayment['qr_code_url'],
-                    'pay_address' => $existingMeta['pay_address'] ?? null,
-                    'pay_amount' => $existingMeta['pay_amount'] ?? null,
-                    'network' => $existingMeta['network'] ?? null,
-                    'amount' => $existingPayment['price_amount'],
-                    'currency' => $existingPayment['price_currency'],
-                    'pay_currency' => $existingPayment['pay_currency'],
-                    'status' => $existingPayment['payment_status']
-                ]
-            ]);
-            return;
+            $existingCurrency = strtolower((string)($existingPayment['pay_currency'] ?? ''));
+            $requestedCurrency = strtolower((string)$payCurrency);
+
+            // If payment is already confirming/sending on chain, keep returning it
+            if (in_array($existingPayment['payment_status'], ['confirming', 'sending'], true) || $existingCurrency === $requestedCurrency) {
+                $existingMeta = !empty($existingPayment['webhook_data']) ? (json_decode($existingPayment['webhook_data'], true) ?: []) : [];
+                echo json_encode([
+                    'success' => true,
+                    'message' => 'Payment already exists',
+                    'payment' => [
+                        'payment_id' => $existingPayment['nowpayments_payment_id'],
+                        'payment_url' => $existingPayment['payment_url'],
+                        'qr_code_url' => $existingPayment['qr_code_url'],
+                        'pay_address' => $existingMeta['pay_address'] ?? null,
+                        'pay_amount' => $existingMeta['pay_amount'] ?? null,
+                        'network' => $existingMeta['network'] ?? null,
+                        'amount' => $existingPayment['price_amount'],
+                        'currency' => $existingPayment['price_currency'],
+                        'pay_currency' => $existingPayment['pay_currency'],
+                        'status' => $existingPayment['payment_status']
+                    ]
+                ]);
+                return;
+            }
+
+            // User chose a different coin while the previous one was still 'waiting':
+            // expire the previous 'waiting' row so they can pay with the new coin.
+            $expireStmt = $pdo->prepare("UPDATE crypto_payments SET payment_status = 'expired', updated_at = NOW() WHERE id = ?");
+            $expireStmt->execute([$existingPayment['id']]);
         }
         
         // Create NOWPayments payment
@@ -282,6 +294,7 @@ function createCryptoPayment() {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         ");
         
+        $actualPayCurrency = strtolower($paymentResponse['pay_currency'] ?? $payCurrency);
         $insertStmt->execute([
             $dealId,
             $paymentResponse['payment_id'],
@@ -289,7 +302,7 @@ function createCryptoPayment() {
             $paymentResponse['payment_status'],
             $paymentData['price_amount'],
             $paymentData['price_currency'],
-            $paymentData['pay_currency'],
+            $actualPayCurrency,
             $paymentResponse['payment_url'] ?? null,
             $paymentResponse['qr_code_url'] ?? null,
             json_encode($paymentResponse)
@@ -351,7 +364,7 @@ function getPaymentStatus($dealId) {
             FROM crypto_payments cp
             JOIN deals d ON cp.deal_id = d.id
             WHERE cp.deal_id = ? AND (d.buyer_id = ? OR d.seller_id = ?)
-            ORDER BY cp.created_at DESC
+            ORDER BY cp.id DESC
             LIMIT 1
         ");
         $stmt->execute([$dealId, $user['id'], $user['id']]);

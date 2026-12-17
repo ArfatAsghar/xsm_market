@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Bitcoin, Copy, ExternalLink, RefreshCw, Clock, CheckCircle, AlertTriangle } from 'lucide-react';
+import { X, Bitcoin, Copy, ExternalLink, RefreshCw, Clock, CheckCircle, AlertTriangle, Search, ArrowLeft } from 'lucide-react';
 
 // Get API URL from environment variables
 const getApiUrl = () => {
@@ -51,7 +51,8 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
   deal,
   onPaymentComplete
 }) => {
-  const [selectedCurrency, setSelectedCurrency] = useState<string>('btc');
+  const [selectedCurrency, setSelectedCurrency] = useState<string>('usdttrc20');
+  const [currencySearch, setCurrencySearch] = useState<string>('');
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [paymentData, setPaymentData] = useState<PaymentData | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -100,6 +101,11 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
       
       if (result.success) {
         setCurrencies(result.currencies);
+        if (Array.isArray(result.currencies) && result.currencies.length > 0) {
+          setSelectedCurrency((prev) =>
+            result.currencies.some((c: Currency) => c.code === prev) ? prev : result.currencies[0].code
+          );
+        }
         console.log('Currencies set:', result.currencies);
       } else {
         console.error('Failed to fetch currencies:', result.message);
@@ -299,13 +305,42 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
 
               {/* Currency Selection */}
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--xsm-text)' }}>Select Cryptocurrency</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  {currencies.map((currency) => (
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--xsm-text)' }}>
+                    Select Cryptocurrency ({currencies.length})
+                  </h3>
+                </div>
+                <div className="relative mb-3">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--xsm-light-gray)' }} />
+                  <input
+                    type="text"
+                    value={currencySearch}
+                    onChange={(e) => setCurrencySearch(e.target.value)}
+                    placeholder="Search coin (e.g. USDT, BNB, BTC, SOL, LTC)..."
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border text-xs outline-none"
+                    style={{
+                      background: 'var(--xsm-bg)',
+                      borderColor: 'var(--xsm-border)',
+                      color: 'var(--xsm-text)'
+                    }}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                  {currencies
+                    .filter((c) => {
+                      const q = currencySearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
+                    })
+                    .map((currency) => (
                     <button
                       key={currency.code}
-                      onClick={() => setSelectedCurrency(currency.code)}
-                      className={`p-3 rounded-xl border text-left transition-all ${
+                      type="button"
+                      onClick={() => {
+                        setSelectedCurrency(currency.code);
+                        setError('');
+                      }}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                         selectedCurrency === currency.code
                           ? 'ring-2 ring-amber-500 font-bold'
                           : 'hover:opacity-90'
@@ -379,15 +414,36 @@ const CryptoPaymentModal: React.FC<CryptoPaymentModalProps> = ({
               <div className="rounded-xl p-4 border" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--xsm-text)' }}>Payment Status</h3>
-                  <button
-                    onClick={checkPaymentStatus}
-                    disabled={isChecking}
-                    className="p-1.5 rounded-lg border transition-colors hover:opacity-80 disabled:opacity-50"
-                    style={{ borderColor: 'var(--xsm-border)', color: 'var(--xsm-light-gray)' }}
-                    title="Refresh status"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? 'animate-spin' : ''}`} />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {['waiting', 'failed', 'expired'].includes(paymentData.status) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (checkInterval) {
+                            clearInterval(checkInterval);
+                            setCheckInterval(null);
+                          }
+                          setPaymentData(null);
+                          setError('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-colors hover:opacity-80 cursor-pointer"
+                        style={{ borderColor: 'var(--xsm-border)', color: 'var(--xsm-primary)' }}
+                        title="Choose a different cryptocurrency"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Change Coin</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={checkPaymentStatus}
+                      disabled={isChecking}
+                      className="p-1.5 rounded-lg border transition-colors hover:opacity-80 disabled:opacity-50"
+                      style={{ borderColor: 'var(--xsm-border)', color: 'var(--xsm-light-gray)' }}
+                      title="Refresh status"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isChecking ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
                 </div>
                 <div className={`flex items-center space-x-3 p-3 rounded-xl ${getStatusColor(paymentData.status)}`}>
                   {getStatusIcon(paymentData.status)}

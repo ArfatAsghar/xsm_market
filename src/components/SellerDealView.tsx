@@ -71,6 +71,7 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
   const [isConfirmingRights, setIsConfirmingRights] = useState(false);
   const [isConfirmingPrimaryOwner, setIsConfirmingPrimaryOwner] = useState(false);
   const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
+  const [isBuyerConfirmingPayment, setIsBuyerConfirmingPayment] = useState(false);
   const [showFeePayment, setShowFeePayment] = useState(false);
   const [dealStatus, setDealStatus] = useState<any>(null);
   const [timerInfo, setTimerInfo] = useState<any>(null);
@@ -124,6 +125,11 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
   }, [isOpen, deal?.id, deal?.transaction_id]);
 
   if (!isOpen || !deal) return null;
+
+  const currentUserId = Number((user as any)?.id || 0);
+  const dealBuyerId = Number(dealStatus?.buyer_id ?? deal.buyer_id ?? 0);
+  const dealSellerId = Number(dealStatus?.seller_id ?? deal.seller_id ?? 0);
+  const isBuyerView = !isAdmin && currentUserId > 0 && dealBuyerId > 0 && currentUserId === dealBuyerId && currentUserId !== dealSellerId;
 
   const isSellerAgreed = Boolean(dealStatus?.seller_agreed ?? deal.seller_agreed);
   const isFeePaid = Boolean(dealStatus?.transaction_fee_paid ?? deal.transaction_fee_paid);
@@ -304,6 +310,57 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
     }
   };
 
+  const handleBuyerConfirmPaidSeller = async () => {
+    const id = getDealIdentifier();
+    try {
+      setIsBuyerConfirmingPayment(true);
+      const token = localStorage.getItem('token');
+      const response = await fetch(`${API_URL}/deals/${id}/buyer-paid-seller`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (response.ok && result.success !== false) {
+        setAlertConfig({
+          isOpen: true,
+          title: 'Payment Sent Confirmed!',
+          message: `You have confirmed that you sent payment to the seller.\n\nThe seller has been notified to confirm receipt, after which our agent will complete the final account transfer to you.`,
+          type: 'success',
+          details: [
+            { label: 'Transaction ID', value: deal.transaction_id },
+            { label: 'Channel', value: deal.channel_title },
+            { label: 'Amount', value: `$${deal.channel_price}` }
+          ],
+          actionText: 'OK',
+          onAction: () => {
+            setAlertConfig(null);
+            onDealUpdate();
+            fetchDealStatus();
+          }
+        });
+      } else {
+        throw new Error(result.message || 'Failed to confirm payment to seller');
+      }
+    } catch (error: any) {
+      console.error('Error confirming buyer payment:', error);
+      setAlertConfig({
+        isOpen: true,
+        title: 'Payment Confirmation',
+        message: error.message || 'Failed to confirm payment. Please try again.',
+        type: 'error',
+        actionText: 'Close',
+        onAction: () => setAlertConfig(null)
+      });
+    } finally {
+      setIsBuyerConfirmingPayment(false);
+    }
+  };
+
   const handleAgreeToTerms = async () => {
     const id = getDealIdentifier();
     try {
@@ -388,9 +445,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case 'pending': return 'Waiting for Your Review';
-      case 'seller_reviewing': return 'Waiting for Your Review';
-      case 'terms_agreed': return 'Terms Agreed - Awaiting Payment';
+      case 'pending': return isBuyerView ? 'Waiting for Seller Review' : 'Waiting for Your Review';
+      case 'seller_reviewing': return isBuyerView ? 'Waiting for Seller Review' : 'Waiting for Your Review';
+      case 'terms_agreed': return 'Terms Agreed - Awaiting Transaction Fee';
       case 'agent_access_pending': return 'Awaiting Agent Access Confirmation';
       case 'waiting_promotion_timer': return 'Waiting for YouTube Timer (7 days)';
       case 'promotion_timer_complete': return 'Transfer Complete';
@@ -431,7 +488,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b" style={{ borderColor: 'var(--xsm-border)' }}>
           <div>
-            <h2 className="text-2xl font-bold" style={{ color: 'var(--xsm-heading, var(--xsm-text))' }}>Deal Review</h2>
+            <h2 className="text-2xl font-bold" style={{ color: 'var(--xsm-heading, var(--xsm-text))' }}>
+              {isBuyerView ? 'Deal Progress' : 'Deal Review'}
+            </h2>
             <p className="text-sm font-mono mt-0.5" style={{ color: 'var(--xsm-light-gray)' }}>Transaction ID: {deal.transaction_id}</p>
           </div>
           <button
@@ -513,7 +572,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
               Payment Methods Available
             </h3>
             <p className="text-xs mb-3" style={{ color: 'var(--xsm-light-gray)' }}>
-              The buyer has selected these payment methods. If you're comfortable with any of these options, click "I Agree to Terms" below.
+              {isBuyerView
+                ? 'You selected these payment methods. Once the seller agrees to your terms, either party can pay the transaction fee to proceed.'
+                : 'The buyer has selected these payment methods. If you\'re comfortable with any of these options, click "I Agree to Terms" below.'}
             </p>
 
             {(() => {
@@ -565,7 +626,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 <div className="w-6 h-6 bg-emerald-500 rounded-full flex items-center justify-center shrink-0 shadow-sm">
                   <CheckCircle size={14} className="text-white" />
                 </div>
-                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>Buyer started deal and selected payment methods</span>
+                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>
+                  {isBuyerView ? 'You started deal and selected payment methods' : 'Buyer started deal and selected payment methods'}
+                </span>
               </div>
               
               {/* Step 2 */}
@@ -591,7 +654,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 >
                   {isFeePaid ? <CheckCircle size={14} className="text-white" /> : <span>3</span>}
                 </div>
-                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>Transaction fee paid</span>
+                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>
+                  Transaction fee paid <span className="text-[11px] opacity-75">(buyer or seller)</span>
+                </span>
               </div>
               
               {/* Step 4 */}
@@ -604,7 +669,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 >
                   {isRightsGiven ? <CheckCircle size={14} className="text-white" /> : <span>4</span>}
                 </div>
-                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>Give agent manager access</span>
+                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>
+                  {isBuyerView ? 'Seller gives agent manager access' : 'Give agent manager access'}
+                </span>
               </div>
               
               {/* Step 5 (YouTube only timer) */}
@@ -638,7 +705,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                   {isPrimaryOwner ? <CheckCircle size={14} className="text-white" /> : 
                    <span>{isYouTube ? '6' : '5'}</span>}
                 </div>
-                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>Promote agent to primary owner</span>
+                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>
+                  {isBuyerView ? 'Seller promotes agent to primary owner' : 'Promote agent to primary owner'}
+                </span>
               </div>
               
               {/* Step 6/7: Buyer pays seller */}
@@ -652,7 +721,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                   {isBuyerPaid ? <CheckCircle size={14} className="text-white" /> : 
                    <span>{isYouTube ? '7' : '6'}</span>}
                 </div>
-                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>Buyer pays you via selected method</span>
+                <span className="font-medium" style={{ color: 'var(--xsm-text)' }}>
+                  {isBuyerView ? 'You pay seller via selected method' : 'Buyer pays you via selected method'}
+                </span>
               </div>
               
               {/* Step 7/8: Transfer / Deal complete */}
@@ -681,28 +752,35 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
               Back
             </button>
             
-            {/* 1. Seller Agrees to Terms Button */}
+            {/* 1. Seller Agrees to Terms Button / Buyer Waiting Badge */}
             {!isSellerAgreed ? (
-              <button
-                onClick={handleAgreeToTerms}
-                disabled={isAgreeing}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg shadow-emerald-900/30 text-sm"
-              >
-                {isAgreeing ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                    <span>Agreeing...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle size={18} />
-                    <span>I Agree to Terms</span>
-                  </>
-                )}
-              </button>
+              isBuyerView ? (
+                <div className="flex-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
+                  <Clock size={16} />
+                  <span>Waiting for Seller to Agree</span>
+                </div>
+              ) : (
+                <button
+                  onClick={handleAgreeToTerms}
+                  disabled={isAgreeing}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 shadow-lg shadow-emerald-900/30 text-sm"
+                >
+                  {isAgreeing ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <span>Agreeing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={18} />
+                      <span>I Agree to Terms</span>
+                    </>
+                  )}
+                </button>
+              )
             ) : null}
             
-            {/* 2. Pay Transaction Fee Button */}
+            {/* 2. Pay Transaction Fee Button (Either Buyer or Seller can pay) */}
             {isSellerAgreed && !isFeePaid ? (
               <button
                 onClick={() => setShowFeePayment(true)}
@@ -714,25 +792,32 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
               </button>
             ) : null}
             
-            {/* 3. Confirm Rights Given Button */}
+            {/* 3. Confirm Rights Given Button (Seller/Admin) / Buyer Waiting Badge */}
             {isSellerAgreed && isFeePaid && !isRightsGiven ? (
-              <button
-                onClick={handleConfirmRights}
-                disabled={isConfirmingRights}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 text-sm shadow-lg shadow-blue-900/30"
-              >
-                {isConfirmingRights ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                    <span>Confirming...</span>
-                  </>
-                ) : (
-                  <>
-                    <Shield size={18} />
-                    <span>I Have Given The Rights</span>
-                  </>
-                )}
-              </button>
+              isBuyerView ? (
+                <div className="flex-1 bg-blue-500/20 border border-blue-500/40 text-blue-400 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
+                  <Clock size={16} />
+                  <span>Waiting for Seller to Give Agent Access</span>
+                </div>
+              ) : (
+                <button
+                  onClick={handleConfirmRights}
+                  disabled={isConfirmingRights}
+                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 text-sm shadow-lg shadow-blue-900/30"
+                >
+                  {isConfirmingRights ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <span>Confirming...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Shield size={18} />
+                      <span>I Have Given The Rights</span>
+                    </>
+                  )}
+                </button>
+              )
             ) : null}
             
             {/* 4. YouTube Timer Waiting Badge OR Promote Primary Owner Button */}
@@ -744,6 +829,11 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 >
                   <Timer size={16} />
                   <span>Wait {Math.ceil(timerRemaining / (24 * 60 * 60))} More Days to Promote</span>
+                </div>
+              ) : isBuyerView ? (
+                <div className="flex-1 bg-purple-500/20 border border-purple-500/40 text-purple-300 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
+                  <Clock size={16} />
+                  <span>Waiting for Seller to Promote Agent</span>
                 </div>
               ) : (
                 <button
@@ -766,33 +856,60 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
               )
             ) : null}
 
-            {/* 5. Waiting for Buyer Payment Badge */}
+            {/* 5. Buyer Pays Seller Button / Seller Waiting Badge */}
             {isPrimaryOwner && !isBuyerPaid ? (
-              <div className="flex-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
-                <Clock size={16} />
-                <span>Waiting for Buyer Payment</span>
-              </div>
+              isBuyerView ? (
+                <button
+                  onClick={handleBuyerConfirmPaidSeller}
+                  disabled={isBuyerConfirmingPayment}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 text-sm shadow-lg shadow-emerald-900/30"
+                >
+                  {isBuyerConfirmingPayment ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <span>Confirming...</span>
+                    </>
+                  ) : (
+                    <>
+                      <DollarSign size={18} />
+                      <span>I Have Paid The Seller</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <div className="flex-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
+                  <Clock size={16} />
+                  <span>Waiting for Buyer Payment</span>
+                </div>
+              )
             ) : null}
 
-            {/* 6. Seller Confirms Payment Received Button */}
+            {/* 6. Seller Confirms Payment Received Button / Buyer Waiting Badge */}
             {isPrimaryOwner && isBuyerPaid && !isSellerConfirmed ? (
-              <button
-                onClick={handleConfirmPaymentReceived}
-                disabled={isConfirmingPayment}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 text-sm shadow-lg shadow-emerald-900/30"
-              >
-                {isConfirmingPayment ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-                    <span>Confirming...</span>
-                  </>
-                ) : (
-                  <>
-                    <DollarSign size={18} />
-                    <span>I Have Received The Payment</span>
-                  </>
-                )}
-              </button>
+              isBuyerView ? (
+                <div className="flex-1 bg-amber-500/20 border border-amber-500/40 text-amber-400 py-3 px-6 rounded-xl flex items-center justify-center space-x-2 text-xs font-bold">
+                  <Clock size={16} />
+                  <span>Waiting for Seller to Confirm Payment</span>
+                </div>
+              ) : (
+                <button
+                  onClick={handleConfirmPaymentReceived}
+                  disabled={isConfirmingPayment}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2 text-sm shadow-lg shadow-emerald-900/30"
+                >
+                  {isConfirmingPayment ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                      <span>Confirming...</span>
+                    </>
+                  ) : (
+                    <>
+                      <DollarSign size={18} />
+                      <span>I Have Received The Payment</span>
+                    </>
+                  )}
+                </button>
+              )
             ) : null}
 
             {/* 7. Deal Complete Banner */}
@@ -817,7 +934,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 💬 Payment Method Negotiation
               </h4>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--xsm-text)' }}>
-                If none of the buyer's selected payment methods work for you, you can contact them through the chat system to discuss alternative payment methods. Once you both agree on a method, come back here and click "I Agree to Terms".
+                {isBuyerView
+                  ? 'The seller is reviewing your selected payment methods. You can discuss alternative payment methods in chat if needed. Once the seller clicks "I Agree to Terms", the transaction fee payment step will unlock.'
+                  : 'If none of the buyer\'s selected payment methods work for you, you can contact them through the chat system to discuss alternative payment methods. Once you both agree on a method, come back here and click "I Agree to Terms".'}
               </p>
             </div>
           ) : null}
@@ -836,19 +955,23 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 Transaction Fee Payment Required
               </h4>
               <p className="text-xs mb-3" style={{ color: 'var(--xsm-text)' }}>
-                The transaction fee ({formatCurrency(deal.escrow_fee)}) needs to be paid to proceed with the deal. 
-                Either you or the buyer can pay this fee to move forward.
+                The transaction fee ({formatCurrency(deal.escrow_fee)}) needs to be paid to proceed with the deal.{' '}
+                {isBuyerView
+                  ? 'Either you (the buyer) or the seller can pay this fee to move forward.'
+                  : 'Either you (the seller) or the buyer can pay this fee to move forward.'}
               </p>
               <div className="rounded-lg p-3 space-y-1.5 text-xs border" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
                 <p className="font-bold" style={{ color: 'var(--xsm-text)' }}>💰 Payment Options:</p>
                 <ul className="space-y-1 ml-3" style={{ color: 'var(--xsm-light-gray)' }}>
-                  <li>• Buyer pays (most common)</li>
-                  <li>• You pay (if agreed upon)</li>
-                  <li>• Either party can proceed</li>
+                  <li>• {isBuyerView ? 'You (buyer) pay — most common' : 'Buyer pays — most common'}</li>
+                  <li>• {isBuyerView ? 'Seller pays (if agreed upon)' : 'You (seller) pay (if agreed upon)'}</li>
+                  <li>• Either seller or buyer can proceed</li>
                 </ul>
               </div>
               <p className="text-[11px] mt-2.5 italic" style={{ color: 'var(--xsm-light-gray)' }}>
-                💡 Once either party pays the fee, the "I Have Given The Rights" button will appear automatically.
+                {isBuyerView
+                  ? '💡 Once either you or the seller pays the fee, the seller will be prompted to grant our escrow agent manager access.'
+                  : '💡 Once either party pays the fee, the "I Have Given The Rights" button will appear automatically.'}
               </p>
             </div>
           ) : null}
@@ -867,46 +990,70 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 Transaction Fee Paid
               </h4>
               <p className="text-xs" style={{ color: 'var(--xsm-text)' }}>
-                The transaction fee has been paid by {(dealStatus?.transaction_fee_paid_by ?? deal.transaction_fee_paid_by) === 'seller' ? 'you' : 'the buyer'} 
-                via {dealStatus?.transaction_fee_payment_method ?? deal.transaction_fee_payment_method ?? 'selected method'}. The deal will now proceed to the next stage.
+                {(() => {
+                  const paidBy = dealStatus?.transaction_fee_paid_by ?? deal.transaction_fee_paid_by;
+                  const paidByLabel = (paidBy === 'buyer' && isBuyerView) || (paidBy === 'seller' && !isBuyerView)
+                    ? 'you'
+                    : (paidBy === 'seller' ? 'the seller' : 'the buyer');
+                  const methodLabel = dealStatus?.transaction_fee_payment_method ?? deal.transaction_fee_payment_method ?? 'selected method';
+                  return `The transaction fee has been paid by ${paidByLabel} via ${methodLabel}. The deal will now proceed to the next stage.`;
+                })()}
               </p>
             </div>
           ) : null}
 
           {/* Agent Email and Rights Instructions */}
           {isFeePaid && !isRightsGiven ? (
-            <div 
-              className="rounded-xl p-4 border"
-              style={{
-                background: 'rgba(59, 130, 246, 0.08)',
-                borderColor: 'rgba(59, 130, 246, 0.3)'
-              }}
-            >
-              <h4 className="font-bold text-sm mb-3 flex items-center gap-2" style={{ color: 'var(--xsm-primary, #3b82f6)' }}>
-                <Shield size={16} />
-                Give Account Rights to Agent
-              </h4>
-              <div className="space-y-3">
-                <div className="rounded-lg p-3 border" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
-                  <p className="text-xs font-bold mb-1" style={{ color: 'var(--xsm-text)' }}>📧 Agent Email:</p>
-                  <p className="font-mono text-xs p-2 rounded border select-all" style={{ background: 'var(--xsm-dark-gray)', borderColor: 'var(--xsm-border)', color: 'var(--xsm-primary)' }}>
-                    {dealStatus?.assigned_email || deal?.assigned_email || 'novaflowa4@gmail.com'}
-                  </p>
-                </div>
-                <div className="text-xs space-y-1.5" style={{ color: 'var(--xsm-text)' }}>
-                  <p className="font-bold">Instructions:</p>
-                  <ol className="list-decimal list-inside space-y-1 ml-1" style={{ color: 'var(--xsm-light-gray)' }}>
-                    <li>Add the agent email as a manager/collaborator to your account</li>
-                    <li>Give permissions to view and manage the account</li>
-                    <li>DO NOT transfer ownership yet - our agent will handle that securely</li>
-                    <li>Click "I Have Given The Rights" button above once completed</li>
-                  </ol>
-                </div>
-                <p className="text-[11px] p-2 rounded border" style={{ background: 'rgba(234, 179, 8, 0.08)', borderColor: 'rgba(234, 179, 8, 0.25)', color: 'var(--xsm-text)' }}>
-                  ⚠️ Important: Only give manager/collaborator access, NOT ownership. Our agent will handle the ownership transfer process securely.
+            isBuyerView ? (
+              <div 
+                className="rounded-xl p-4 border"
+                style={{
+                  background: 'rgba(59, 130, 246, 0.08)',
+                  borderColor: 'rgba(59, 130, 246, 0.3)'
+                }}
+              >
+                <h4 className="font-bold text-sm mb-1.5 flex items-center gap-2" style={{ color: 'var(--xsm-primary, #3b82f6)' }}>
+                  <Shield size={16} />
+                  Waiting for Seller to Give Agent Access
+                </h4>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--xsm-text)' }}>
+                  The transaction fee is paid. Our escrow agent email has been shared with the seller so they can grant manager access. You will be notified as soon as the seller confirms.
                 </p>
               </div>
-            </div>
+            ) : (
+              <div 
+                className="rounded-xl p-4 border"
+                style={{
+                  background: 'rgba(59, 130, 246, 0.08)',
+                  borderColor: 'rgba(59, 130, 246, 0.3)'
+                }}
+              >
+                <h4 className="font-bold text-sm mb-3 flex items-center gap-2" style={{ color: 'var(--xsm-primary, #3b82f6)' }}>
+                  <Shield size={16} />
+                  Give Account Rights to Agent
+                </h4>
+                <div className="space-y-3">
+                  <div className="rounded-lg p-3 border" style={{ background: 'var(--xsm-bg)', borderColor: 'var(--xsm-border)' }}>
+                    <p className="text-xs font-bold mb-1" style={{ color: 'var(--xsm-text)' }}>📧 Agent Email:</p>
+                    <p className="font-mono text-xs p-2 rounded border select-all" style={{ background: 'var(--xsm-dark-gray)', borderColor: 'var(--xsm-border)', color: 'var(--xsm-primary)' }}>
+                      {dealStatus?.assigned_email || deal?.assigned_email || 'novaflowa4@gmail.com'}
+                    </p>
+                  </div>
+                  <div className="text-xs space-y-1.5" style={{ color: 'var(--xsm-text)' }}>
+                    <p className="font-bold">Instructions:</p>
+                    <ol className="list-decimal list-inside space-y-1 ml-1" style={{ color: 'var(--xsm-light-gray)' }}>
+                      <li>Add the agent email as a manager/collaborator to your account</li>
+                      <li>Give permissions to view and manage the account</li>
+                      <li>DO NOT transfer ownership yet - our agent will handle that securely</li>
+                      <li>Click "I Have Given The Rights" button above once completed</li>
+                    </ol>
+                  </div>
+                  <p className="text-[11px] p-2 rounded border" style={{ background: 'rgba(234, 179, 8, 0.08)', borderColor: 'rgba(234, 179, 8, 0.25)', color: 'var(--xsm-text)' }}>
+                    ⚠️ Important: Only give manager/collaborator access, NOT ownership. Our agent will handle the ownership transfer process securely.
+                  </p>
+                </div>
+              </div>
+            )
           ) : null}
 
           {/* Rights Confirmation Status */}
@@ -923,7 +1070,9 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
                 Rights Confirmed
               </h4>
               <p className="text-xs" style={{ color: 'var(--xsm-text)' }}>
-                You have confirmed giving account access to our agent. {isYouTube && !canPromotePrimaryOwner ? 'After the 7-day YouTube waiting period, you will promote the agent to Primary Owner.' : 'Please promote the agent to Primary Owner using the button above.'}
+                {isBuyerView
+                  ? `The seller has given account access to our agent. ${isYouTube && !canPromotePrimaryOwner ? 'After the 7-day YouTube waiting period, the seller will promote the agent to Primary Owner.' : 'Waiting for the seller to promote the agent to Primary Owner.'}`
+                  : `You have confirmed giving account access to our agent. ${isYouTube && !canPromotePrimaryOwner ? 'After the 7-day YouTube waiting period, you will promote the agent to Primary Owner.' : 'Please promote the agent to Primary Owner using the button above.'}`}
               </p>
             </div>
           ) : null}
@@ -975,7 +1124,7 @@ const SellerDealView: React.FC<SellerDealViewProps> = ({
         isOpen={showFeePayment}
         onClose={() => setShowFeePayment(false)}
         deal={deal}
-        userType="seller"
+        userType={isBuyerView ? 'buyer' : 'seller'}
         onPaymentComplete={() => {
           setShowFeePayment(false);
           onDealUpdate();

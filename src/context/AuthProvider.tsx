@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { isAuthenticated, getCurrentUser } from '../services/auth';
+import { isAuthenticated, getCurrentUser, getProfile } from '../services/auth';
 import { AuthContext, User } from './AuthContext';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -8,6 +8,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Check for authentication on mount and when localStorage changes
   useEffect(() => {
+    let lastSyncAt = 0;
+
+    const syncProfileFromServer = async () => {
+      if (!isAuthenticated()) return;
+      const now = Date.now();
+      if (now - lastSyncAt < 30000) return;
+      lastSyncAt = now;
+      try {
+        const freshUser = await getProfile();
+        if (freshUser && freshUser.id) {
+          const existing = getCurrentUser();
+          const merged = { ...(existing || {}), ...freshUser } as User;
+          localStorage.setItem('userData', JSON.stringify(merged));
+          setUser(merged);
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
     const checkAuth = () => {
       const authenticated = isAuthenticated();
       setIsLoggedIn(authenticated);
@@ -22,6 +42,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Listen for storage changes (when user logs out in another tab)
     window.addEventListener('storage', checkAuth);
+    window.addEventListener('focus', syncProfileFromServer);
     
     // Listen for custom auth events (token expiry, logout)
     const handleAuthLogout = () => {
@@ -32,21 +53,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     window.addEventListener('auth:logout', handleAuthLogout);
     
-    // Initial check
+    // Initial check & server sync
     checkAuth();
+    syncProfileFromServer();
     
-    // Set up periodic token validation (every 5 minutes)
+    // Set up periodic token validation & profile sync (every 60s)
     const tokenCheckInterval = setInterval(() => {
       const stillAuthenticated = isAuthenticated();
       if (isLoggedIn && !stillAuthenticated) {
         console.log('Token expired, logging out user');
         setIsLoggedIn(false);
         setUser(null);
+      } else if (stillAuthenticated) {
+        syncProfileFromServer();
       }
-    }, 5 * 60 * 1000); // Check every 5 minutes
+    }, 60 * 1000);
     
     return () => {
       window.removeEventListener('storage', checkAuth);
+      window.removeEventListener('focus', syncProfileFromServer);
       window.removeEventListener('auth:logout', handleAuthLogout);
       clearInterval(tokenCheckInterval);
     };
